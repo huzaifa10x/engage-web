@@ -19,6 +19,7 @@ import { MobileTabBar, TABS } from './mobile-tab-bar';
 import { OfflineBar } from './offline-bar';
 import { OutboxRunner } from './outbox-runner';
 import { PushBridge } from './push-bridge';
+import { ActivityPing, AvailabilitySwitch } from './availability';
 import { NotificationBell } from './notification-bell';
 import { numberScope, UNRELEASED_ROUTES } from './nav';
 import { NumberSwitcher } from './number-switcher';
@@ -147,10 +148,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     </div>
                                 )}
                                 <div className="ml-auto flex items-center gap-2">
+                                    <AvailabilitySwitch className="hidden sm:inline-flex" />
                                     <NotificationBell />
                                     <UserMenu />
                                 </div>
                             </header>
+                            <ActivityPing />
                             <PaymentFailedBanner />
                             <TrialBanner />
                             <ChannelDisconnectedBanner />

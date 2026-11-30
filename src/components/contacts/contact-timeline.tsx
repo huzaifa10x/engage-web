@@ -1,5 +1,6 @@
 'use client';
 
+import { assignmentText } from '@/lib/assignment';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PlusIcon } from 'lucide-react';
 import Link from 'next/link';
@@ -119,7 +120,7 @@ function describeOnly(e: TimelineEntry): string {
         case 'form.submitted':
             return `Customer said (form “${s(d.form)}”): ${((d.answers as { label: string; value: string }[] | undefined) ?? []).map((a) => `${a.label}: ${a.value || '—'}`).join(' · ')}`;
         case 'conversation.assigned':
-            return d.to_name ? `Assigned to ${s(d.to_name)}` : 'Unassigned';
+            return assignmentText(d);
         case 'conversation.closed':
             return 'Chat closed';
         case 'conversation.reopened':

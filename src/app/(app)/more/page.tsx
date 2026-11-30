@@ -11,6 +11,7 @@ import { isVisible, NAV, type NavItem, roleAllows } from '@/components/app/nav';
 import { useSession } from '@/components/app/session';
 import { InstallGuide } from '@/components/mobile/install-guide';
 import { Avatar } from '@/components/ui/avatar';
+import { AvailabilityRow } from '@/components/app/availability';
 import { Card } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { useStored } from '@/hooks/use-stored';
@@ -100,6 +101,8 @@ export default function MorePage() {
                     </p>
                 </div>
             </Card>
+            {/* Available / Away at the top of More (phone brief A, handoff II.3). */}
+            <AvailabilityRow />
 
             {sections.map((s) => (
                 <section key={s.title}>

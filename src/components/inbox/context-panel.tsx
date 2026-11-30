@@ -1,5 +1,6 @@
 'use client';
 
+import { assignmentText } from '@/lib/assignment';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon, PencilIcon, PhoneIcon, PlusIcon, TriangleAlertIcon, TrophyIcon, XIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -51,9 +52,7 @@ export function eventText(e: ConversationEvent): string {
     const who = e.actor_name ?? (e.actor === 'customer' ? 'the customer' : 'engageX');
     switch (e.type) {
         case 'conversation.assigned':
-            return d.to_name
-                ? `Assigned to ${d.to_name}${e.actor_name ? ` by ${e.actor_name}` : ''}`
-                : `Unassigned${e.actor_name ? ` by ${e.actor_name}` : ''}`;
+            return assignmentText(d, e.actor_name);
         case 'conversation.resolved':
             return `Resolved by ${e.actor_name ?? 'the chatbot'} · ${d.reason_label ?? 'Resolved'}`;
         case 'conversation.reopened':

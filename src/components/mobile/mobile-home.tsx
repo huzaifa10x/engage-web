@@ -15,6 +15,8 @@ import { P } from '@/lib/permissions';
 import { useBilling, useConversations, useDashboardSummary } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
+import { AvailabilityRow } from '@/components/app/availability';
+
 import { ActionCentre } from './action-centre';
 import { MobileReadyCard } from './mobile-ready-card';
 import { Kpi, Meter, mins, Row, RowCard, RowText, SectionLabel, Spark, WaitPill } from './kit';
@@ -95,6 +97,7 @@ export function MobileHome() {
                     </div>
 
                     {noNumber && <ConnectPrompt purpose="start receiving chats" className="mt-2.5" />}
+                    <AvailabilityRow className="mt-2.5" />
                     <MobileReadyCard />
 
                     <ActionCentre s={s} />
