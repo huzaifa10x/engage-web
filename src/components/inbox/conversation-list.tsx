@@ -12,6 +12,7 @@ import {
     SearchIcon,
     TriangleAlertIcon,
 } from 'lucide-react';
+import { HoursStrip } from './hours-strip';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -575,6 +576,7 @@ export function ConversationList({
                 </div>
             )}
 
+            <HoursStrip phoneNumberId={phoneNumberId} />
             {resolvedView ? (
                 <ResolvedList phoneNumberId={phoneNumberId} selectedClosure={selectedClosure} onOpen={onSelect} polling={polling} now={now} />
             ) : (
@@ -789,6 +791,14 @@ function QueueCard({
                     </span>
                     <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1">
                         <CardChips c={c} now={now} fetchedAt={fetchedAt} />
+                        {c.closes_before_open && (
+                            <span
+                                className="rounded bg-bad-bg px-1.5 py-px text-[11px] font-semibold text-bad"
+                                title="Their 24-hour window ends before you open: reply now, or send a template later"
+                            >
+                                Closes before you open
+                            </span>
+                        )}
                         <span className="flex-1" />
                         <OwnerAvatar name={c.assigned_name} />
                     </span>

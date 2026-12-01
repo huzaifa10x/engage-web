@@ -12,6 +12,8 @@ export function assignmentText(d: Record<string, unknown>, actorName?: string | 
             return `Assigned to ${to ?? 'a teammate'} · available, fewest chats waiting`;
         case 'became_available':
             return `Assigned to ${to ?? 'a teammate'} · became available`;
+        case 'opening':
+            return `Assigned to ${to ?? 'a teammate'} · at opening time`;
         case 'first_reply':
             return `${to ?? 'A teammate'} claimed it with the first reply`;
         case 'taken':

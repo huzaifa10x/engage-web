@@ -702,6 +702,10 @@ export type Conversation = {
     needs_reply_since?: string | null;
     /** The wait started outside business hours. */
     after_hours?: boolean;
+    /** Held while closed: the next opening time, when it goes out (handoff II.5). */
+    held_until?: string | null;
+    /** Its 24-hour window ends before the business opens. */
+    closes_before_open?: boolean;
     /** The wait started from a paid ad (top of the Needs reply queue). */
     ad_lead?: boolean;
     /** The assignee's name, for the wait clock ("Waiting 0:42 · Ahmed"). */
@@ -897,7 +901,7 @@ export type Message = {
     direction: 'inbound' | 'outbound';
     origin: 'customer' | 'agent' | 'api' | 'campaign' | 'automation' | 'app_echo' | 'history';
     /** What sent an automatic message: 'consent' = the opt-in / opt-out confirmation (not the chatbot). */
-    automation?: 'consent' | null;
+    automation?: 'consent' | 'away' | null;
     type: string;
     status: MessageStatus;
     /** Inbound messages are shown without a Growth Hub website code. */

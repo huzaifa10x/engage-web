@@ -10,6 +10,7 @@ import {
     FileIcon,
     HistoryIcon,
     MapPinIcon,
+    MoonIcon,
     ReplyIcon,
     ShieldCheckIcon,
     SmartphoneIcon,
@@ -329,7 +330,7 @@ export function MessageBubble({
                     'relative max-w-[min(34rem,80%)] rounded-lg px-2.5 pt-1.5 pb-1 shadow-[0_1px_0.5px_rgba(11,20,26,.13)]',
                     outbound ? 'bg-[#d9fdd3] text-[#111b21]' : 'bg-white text-[#111b21]',
                     !grouped && (outbound ? 'rounded-tr-none' : 'rounded-tl-none'),
-                    message.origin === 'automation' && 'bg-[#e7f3ff]',
+                    message.origin === 'automation' && (message.automation === 'away' ? 'bg-[#eef0ec] text-muted-foreground' : 'bg-[#e7f3ff]'),
                     message.origin === 'app_echo' && 'bg-[#e8f5e0]',
                     message.status === 'failed' && 'bg-bad-bg ring-1 ring-bad',
                     // Still sending: dimmed until WhatsApp accepts it.
@@ -346,7 +347,9 @@ export function MessageBubble({
                             message.status === 'failed'
                                 ? 'fill-bad-bg'
                                 : message.origin === 'automation'
-                                  ? 'fill-[#e7f3ff]'
+                                  ? message.automation === 'away'
+                                      ? 'fill-[#eef0ec]'
+                                      : 'fill-[#e7f3ff]'
                                   : message.origin === 'app_echo'
                                     ? 'fill-[#e8f5e0]'
                                     : outbound
@@ -362,7 +365,12 @@ export function MessageBubble({
                         {quoted ? (quoted.body ?? `${quoted.type} message`) : 'Replying to an earlier message'}
                     </div>
                 )}
-                {authorLabel && (
+                {message.automation === 'away' && (
+                    <p className="mb-0.5 flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+                        <MoonIcon className="size-3" /> Away message · sent automatically
+                    </p>
+                )}
+                {authorLabel && message.automation !== 'away' && (
                     <p
                         className={cn(
                             'mb-0.5 flex items-center gap-1 text-[11px] font-semibold',
