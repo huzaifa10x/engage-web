@@ -64,3 +64,16 @@ export function sendActivity(onResult?: (a: Availability) => void): void {
             lastSent = 0; // try again on the next interaction
         });
 }
+
+/** Pilot measure "still used" (handoff XII.5): the CRM panel or deal drawer was opened, once a day each. */
+export function noteCrmUse(kind: 'panel' | 'drawer'): void {
+    try {
+        const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+        const key = `engage.crm-usage.${kind}`;
+        if (localStorage.getItem(key) === day) return;
+        localStorage.setItem(key, day);
+    } catch {
+        // storage off: still counted, the server keeps one row a day
+    }
+    void api('/api/v1/me/crm-usage', { method: 'POST', body: { kind } }).catch(() => undefined);
+}

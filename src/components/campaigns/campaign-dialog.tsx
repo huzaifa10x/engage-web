@@ -467,6 +467,12 @@ export function CampaignDialog({
                                 {a.excluded.frequency_cap > 0 && (
                                     <li>{a.excluded.frequency_cap.toLocaleString()} already received the weekly maximum of marketing messages</li>
                                 )}
+                                {(a.excluded.other_number ?? 0) > 0 && (
+                                    <li>
+                                        {(a.excluded.other_number ?? 0).toLocaleString()} are customers of another of your numbers and never opted in to this
+                                        one
+                                    </li>
+                                )}
                                 {a.excluded.no_number > 0 && <li>{a.excluded.no_number.toLocaleString()} have no WhatsApp number</li>}
                             </ul>
                             <p className="mt-1 text-[12.5px] text-muted-foreground">
@@ -732,6 +738,7 @@ export function CampaignDialog({
                                                 [a.excluded.stopped_marketing, 'stopped marketing'],
                                                 [a.excluded.frequency_cap, 'weekly cap reached'],
                                                 [a.excluded.no_consent_record ?? 0, 'no opt-in recorded'],
+                                                [a.excluded.other_number ?? 0, 'customers of another number'],
                                                 [a.excluded.no_number, 'no WhatsApp number'],
                                             ]
                                                 .filter(([n]) => (n as number) > 0)

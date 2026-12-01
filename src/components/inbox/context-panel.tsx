@@ -44,6 +44,7 @@ import {
     useWaitAlerts,
 } from '@/lib/queries';
 import type { Conversation, ConversationEvent, CrmStage, Enquiry, NextStep } from '@/lib/types';
+import { noteCrmUse } from '@/lib/presence';
 import { cn } from '@/lib/utils';
 import { HANDLE, useSwipeToClose } from '@/components/ui/swipe-to-close';
 
@@ -171,6 +172,9 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
     const tags = useTags(true);
     const [editing, setEditing] = useState(false);
     const [recording, setRecording] = useState<'opted_in' | 'opted_out' | null>(null);
+    useEffect(() => {
+        noteCrmUse('panel');
+    }, []);
     const refresh = () => {
         void qc.invalidateQueries({ queryKey: keys.conversation(c.id) });
         void qc.invalidateQueries({ queryKey: keys.conversationsAll });

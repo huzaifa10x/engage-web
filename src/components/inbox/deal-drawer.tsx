@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, MessageCircleIcon, PencilIcon, RotateCcwIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useSession } from '@/components/app/session';
@@ -17,6 +17,7 @@ import { fmtDay, fmtMoney, fmtWhen } from '@/lib/inbox';
 import { P } from '@/lib/permissions';
 import { type Assignee, useNextSteps, useStageHistory, useStages } from '@/lib/queries';
 import type { CrmStage, Enquiry } from '@/lib/types';
+import { noteCrmUse } from '@/lib/presence';
 import { cn } from '@/lib/utils';
 
 /**
@@ -50,6 +51,9 @@ export function DealDrawer({
     const steps = useNextSteps(deal?.contact_id ?? null, true);
     const history = useStageHistory(deal?.contact_id, !!deal);
     const [editing, setEditing] = useState(false);
+    useEffect(() => {
+        if (deal) noteCrmUse('drawer');
+    }, [deal]);
     const list = (stages.data ?? []).filter((s) => !s.archived).sort((a, b) => a.position - b.position);
     const openStages = list.filter((s) => (s.group ?? 'open') === 'open');
     const won = list.find((s) => s.group === 'won');

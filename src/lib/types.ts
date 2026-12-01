@@ -1285,7 +1285,7 @@ export type CampaignAudience = {
      * Why the others won't receive it (each counted once, under the first reason). Marketing: opted out,
      * stopped marketing in WhatsApp, weekly cap; every category: no WhatsApp number. Unknown consent receives marketing.
      */
-    excluded: { no_number: number; opted_out: number; stopped_marketing: number; frequency_cap: number; no_consent_record?: number };
+    excluded: { no_number: number; opted_out: number; stopped_marketing: number; frequency_cap: number; no_consent_record?: number; other_number?: number };
     category: string | null;
     reach_limit: number | null;
     reach_used: number;
