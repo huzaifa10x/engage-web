@@ -55,7 +55,7 @@ function groupOf(c: Conversation, now: number): QueueGroup {
     return c.window?.expires_at && new Date(c.window.expires_at).getTime() > now ? 'open' : 'closed';
 }
 
-export type InboxView = 'needs' | 'mine' | 'unassigned' | 'all' | 'resolved';
+export type InboxView = 'needs' | 'mine' | 'unassigned' | 'all' | 'snoozed' | 'resolved';
 type Sort = NonNullable<ConversationFilters['sort']>;
 
 const TABS: { id: InboxView; label: string }[] = [
@@ -63,6 +63,7 @@ const TABS: { id: InboxView; label: string }[] = [
     { id: 'mine', label: 'Mine' },
     { id: 'unassigned', label: 'Unassigned' },
     { id: 'all', label: 'All' },
+    { id: 'snoozed', label: 'Snoozed' },
     { id: 'resolved', label: 'Resolved' },
 ];
 const LEGACY: Record<string, InboxView> = { needs_reply: 'needs', me: 'mine', any: 'all', others: 'all' };
@@ -72,7 +73,7 @@ const SORTS: { id: Sort; label: string; hint?: string }[] = [
     { id: 'waiting', label: 'Longest waiting', hint: 'Backlog view' },
 ];
 type Filters = {
-    window: 'any' | 'open' | 'closed' | 'closing';
+    window: 'any' | 'open' | 'closed' | 'closing' | 'closing_2h';
     unread: boolean;
     followup: boolean;
     tag: string;
@@ -160,6 +161,23 @@ export function WindowChip({ conversation: c, now, big = false }: { conversation
 }
 
 /** Exactly one status chip, chosen by the chat's state; an overdue follow-up is its own chip. */
+/** The active deal's stage, or "Returning customer" (a Won deal); nothing otherwise. */
+function StageChip({ c }: { c: Conversation }) {
+    if (!c.row_stage) return null;
+
+    return (
+        <span
+            className="inline-flex h-5 max-w-[9rem] items-center gap-1 truncate rounded border px-1.5 text-[11px] font-semibold text-ink-2"
+            title="Deal stage"
+        >
+            <span className={cn('size-1.5 shrink-0 rounded-full', STAGE_DOT[c.row_stage.color] ?? 'bg-faint')} aria-hidden />
+            <span className="truncate">{c.row_stage.name}</span>
+        </span>
+    );
+}
+
+const STAGE_DOT: Record<string, string> = { grey: 'bg-faint', info: 'bg-info', good: 'bg-good', warn: 'bg-warn', bad: 'bg-bad', brand: 'bg-brand-500' };
+
 function CardChips({ c, now, fetchedAt }: { c: Conversation; now: number; fetchedAt: number }) {
     const state = c.status === 'closed' ? 'resolved' : c.snoozed_until ? 'snoozed' : c.state === 'needs_reply' ? 'needs' : 'waiting';
     const over =
@@ -168,16 +186,17 @@ function CardChips({ c, now, fetchedAt }: { c: Conversation; now: number; fetche
                 <ClockIcon /> Follow-up overdue
             </Chip>
         ) : null;
+    // One status per row (handoff II, APP-024): the ring carries the window, the wait timer is in the chat header.
     if (state === 'needs')
         return (
             <>
-                <WindowChip conversation={c} now={now} />
-                {c.promise ? (
-                    <WaitClock conversation={c} fetchedAt={fetchedAt} now={now} />
-                ) : (
-                    c.needs_reply_since && <Chip>Waiting {dur(now - new Date(c.needs_reply_since).getTime())}</Chip>
+                <Chip tone="warn">Needs reply</Chip>
+                {c.after_hours && (
+                    <Chip>
+                        <MoonIcon /> After hours
+                    </Chip>
                 )}
-                {over}
+                <StageChip c={c} />
             </>
         );
     if (state === 'waiting') {
@@ -198,9 +217,12 @@ function CardChips({ c, now, fetchedAt }: { c: Conversation; now: number; fetche
             );
 
         return (
-            <Chip tone="info">
-                <CornerUpLeftIcon /> Replied · waiting for customer
-            </Chip>
+            <>
+                <Chip tone="info">
+                    <CornerUpLeftIcon /> Replied · waiting for customer
+                </Chip>
+                <StageChip c={c} />
+            </>
         );
     }
     if (state === 'snoozed')
@@ -258,7 +280,7 @@ export function ConversationList({
         ...NO_FILTERS,
         afterHours: params.get('after_hours') === '1',
         // The Action Centre's "closing within 2 h" tile opens this view.
-        window: params.get('window') === 'closing' ? 'closing' : NO_FILTERS.window,
+        window: params.get('window') === 'closing' ? 'closing' : params.get('window') === 'closing_2h' ? 'closing_2h' : NO_FILTERS.window,
     }));
     const [panel, setPanel] = useState(false);
     const [search, setSearch] = useState('');
@@ -296,8 +318,8 @@ export function ConversationList({
             status: view === 'resolved' ? 'closed' : 'open',
             state: view === 'needs' ? 'needs_reply' : undefined,
             assigned: view === 'mine' ? 'me' : view === 'unassigned' ? 'unassigned' : view === 'needs' && only ? only : 'any',
-            include_snoozed: view !== 'needs' && !filters.snoozed,
-            snoozed: filters.snoozed || undefined,
+            include_snoozed: view !== 'needs' && view !== 'snoozed' && !filters.snoozed,
+            snoozed: view === 'snoozed' || filters.snoozed || undefined,
             window: filters.window === 'any' ? undefined : filters.window,
             unread: filters.unread,
             followup: filters.followup,
@@ -405,10 +427,13 @@ export function ConversationList({
         }
     }, [rows, viewKey, selectedId]);
 
+    // The same counts on desktop and the phone (handoff II): Needs reply, Mine, Unassigned, All, Snoozed.
     const tabCounts: Partial<Record<InboxView, number>> = {
         needs: counts?.needs_reply ?? 0,
-        mine: counts?.needs_reply_mine ?? 0,
-        unassigned: counts?.needs_reply_unassigned ?? 0,
+        mine: counts?.mine ?? counts?.needs_reply_mine ?? 0,
+        unassigned: counts?.unassigned ?? counts?.needs_reply_unassigned ?? 0,
+        all: counts?.all,
+        snoozed: counts?.snoozed,
     };
 
     return (
@@ -499,7 +524,7 @@ export function ConversationList({
                             options={[
                                 ['any', 'Any'],
                                 ['open', 'Open'],
-                                ['closing', 'Closing'],
+                                ['closing', 'Closing (under 6h)'],
                                 ['closed', 'Closed'],
                             ]}
                             onChange={(v) => setFilters((f) => ({ ...f, window: v as Filters['window'] }))}
@@ -779,9 +804,6 @@ function QueueCard({
                             {name}
                         </span>
                         {c.handler === 'bot' && <BotIcon className="size-[15px] shrink-0 text-info" aria-label="A chatbot is answering" />}
-                        {c.state === 'needs_reply' && c.after_hours && (
-                            <MoonIcon className="size-[15px] shrink-0 text-muted-foreground" aria-label="Arrived after hours" />
-                        )}
                         {unread && <span className="size-2 shrink-0 rounded-full bg-[#25a55f]" title="Unread" aria-label="Unread" />}
                         <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{fmtListTime(c.last_message_at, now)}</span>
                     </span>

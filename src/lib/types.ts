@@ -706,6 +706,8 @@ export type Conversation = {
     held_until?: string | null;
     /** Its 24-hour window ends before the business opens. */
     closes_before_open?: boolean;
+    /** Lists: the active deal's stage from the workspace's own stages, or "Returning customer" (handoff II). */
+    row_stage?: { name: string; color: string; returning: boolean } | null;
     /** The wait started from a paid ad (top of the Needs reply queue). */
     ad_lead?: boolean;
     /** The assignee's name, for the wait clock ("Waiting 0:42 · Ahmed"). */
@@ -1833,7 +1835,16 @@ export type ResponseTimes = {
     }[];
 };
 
-export type ConversationCounts = { needs_reply: number; needs_reply_mine: number; needs_reply_unassigned?: number; after_hours: number; unassigned: number };
+export type ConversationCounts = {
+    needs_reply: number;
+    needs_reply_mine: number;
+    needs_reply_unassigned?: number;
+    after_hours: number;
+    unassigned: number;
+    mine?: number;
+    all?: number;
+    snoozed?: number;
+};
 
 export type ConversationEvent = {
     id: string;

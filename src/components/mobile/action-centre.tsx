@@ -37,9 +37,9 @@ export function ActionCentre({ s }: { s: DashboardSummary | undefined }) {
                       tone: (s?.needs_reply_mine ?? 0) > 0 ? 'warn' : undefined,
                   },
                   {
-                      label: 'Windows closing within 2 h',
+                      label: 'Window under 2h',
                       value: shown(a?.closing_soon),
-                      href: '/inbox?tab=needs_reply&assigned=me&window=closing',
+                      href: '/inbox?tab=needs_reply&assigned=me&window=closing_2h',
                       tone: (a?.closing_soon ?? 0) > 0 ? 'bad' : undefined,
                   },
                   {
@@ -60,9 +60,9 @@ export function ActionCentre({ s }: { s: DashboardSummary | undefined }) {
                     },
                     { label: 'Unassigned', value: shown(s?.needs_reply_unassigned), href: '/inbox?tab=needs_reply&assigned=unassigned' },
                     {
-                        label: 'Windows closing within 2 h',
+                        label: 'Window under 2h',
                         value: shown(a?.closing_soon),
-                        href: '/inbox?tab=needs_reply&window=closing',
+                        href: '/inbox?tab=needs_reply&window=closing_2h',
                         tone: (a?.closing_soon ?? 0) > 0 ? 'bad' : undefined,
                     },
                     {
