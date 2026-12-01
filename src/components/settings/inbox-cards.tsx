@@ -15,8 +15,16 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
-import { ApiError, errorMessage } from '@/lib/api';
-import { deleteCannedResponse, saveCannedResponse, updateInboxSettings, useCannedResponses, useInboxSettings, usePhoneNumbers } from '@/lib/queries';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import {
+    deleteCannedResponse,
+    saveCannedResponse,
+    updateInboxSettings,
+    useCannedResponses,
+    useInboxSettings,
+    useMembers,
+    usePhoneNumbers,
+} from '@/lib/queries';
 import type { CannedResponse, InboxSettings, WeekHours } from '@/lib/types';
 import { confirmAction } from '@/components/ui/confirm';
 
@@ -48,6 +56,14 @@ function WeekEditor({ week, onChange, disabled }: { week: WeekHours; onChange: (
         for (const [key] of DAYS) next[key] = { ...next[key], open: !off.includes(key) };
         onChange(next);
     };
+    const copyMonday = () => {
+        const next = { ...week };
+        for (const [key] of DAYS) next[key] = { ...week.mon };
+        onChange(next);
+    };
+    const time = (label: string, value: string | null | undefined, patch: (v: string) => Partial<WeekHours['mon']>, key: keyof WeekHours) => (
+        <Input type="time" className="w-28" aria-label={label} disabled={disabled} value={value ?? ''} onChange={(e) => setDay(key, patch(e.target.value))} />
+    );
 
     return (
         <div className="grid gap-2">
@@ -57,38 +73,61 @@ function WeekEditor({ week, onChange, disabled }: { week: WeekHours; onChange: (
                         {label}
                     </Button>
                 ))}
+                <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={copyMonday}>
+                    Copy Monday to every day
+                </Button>
             </div>
-            {DAYS.map(([key, label]) => (
-                <div key={key} className="flex flex-wrap items-center gap-3 text-sm">
-                    <label className="flex w-36 items-center gap-2">
-                        <Switch checked={week[key].open} disabled={disabled} aria-label={`${label} open`} onCheckedChange={(open) => setDay(key, { open })} />
-                        {label}
-                    </label>
-                    {week[key].open ? (
-                        <>
-                            <Input
-                                type="time"
-                                className="w-32"
-                                aria-label={`${label} opens`}
-                                disabled={disabled}
-                                value={week[key].from}
-                                onChange={(e) => setDay(key, { from: e.target.value })}
-                            />
-                            <span className="text-muted-foreground">to</span>
-                            <Input
-                                type="time"
-                                className="w-32"
-                                aria-label={`${label} closes`}
-                                disabled={disabled}
-                                value={week[key].to}
-                                onChange={(e) => setDay(key, { to: e.target.value })}
-                            />
-                        </>
-                    ) : (
-                        <span className="text-muted-foreground">Closed</span>
-                    )}
-                </div>
-            ))}
+            {DAYS.map(([key, label]) => {
+                const d = week[key];
+                const hasBreak = !!d.from2 && !!d.to2;
+
+                return (
+                    <div key={key} className="flex flex-wrap items-center gap-2 text-sm">
+                        <label className="flex w-36 items-center gap-2">
+                            <Switch checked={d.open} disabled={disabled} aria-label={`${label} open`} onCheckedChange={(open) => setDay(key, { open })} />
+                            {label}
+                        </label>
+                        {d.open ? (
+                            <>
+                                {time(`${label} opens`, d.from, (v) => ({ from: v }), key)}
+                                <span className="text-muted-foreground">to</span>
+                                {time(`${label} closes`, d.to, (v) => ({ to: v }), key)}
+                                {hasBreak ? (
+                                    <>
+                                        <span className="text-muted-foreground">and</span>
+                                        {time(`${label} opens again`, d.from2, (v) => ({ from2: v }), key)}
+                                        <span className="text-muted-foreground">to</span>
+                                        {time(`${label} closes again`, d.to2, (v) => ({ to2: v }), key)}
+                                        <Button
+                                            type="button"
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            aria-label={`Remove ${label}'s second range`}
+                                            disabled={disabled}
+                                            onClick={() => setDay(key, { from2: null, to2: null })}
+                                        >
+                                            <Trash2Icon />
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="ghost"
+                                        disabled={disabled}
+                                        onClick={() => setDay(key, { from2: d.to < '16:00' ? '16:00' : d.to, to2: '21:00' })}
+                                    >
+                                        + Break
+                                    </Button>
+                                )}
+                            </>
+                        ) : (
+                            <span className="text-muted-foreground">Closed</span>
+                        )}
+                    </div>
+                );
+            })}
+            <p className="text-[12px] text-muted-foreground">UAE time. Closing must be after opening; past midnight isn’t supported.</p>
         </div>
     );
 }
@@ -106,6 +145,9 @@ function useSaveInboxSettings() {
                 business_hours: base.business_hours,
                 routing: base.routing,
                 ...(base.can.business_hours ? { number_hours: base.number_hours, holidays: base.holidays } : {}),
+                ...(base.away ? { away: base.away } : {}),
+                ...(base.outside_hours ? { outside_hours: base.outside_hours } : {}),
+                ...(base.alert_membership_id !== undefined ? { alert_membership_id: base.alert_membership_id } : {}),
                 reply_target_minutes: base.reply_target_minutes,
                 reply_warn_minutes: base.reply_warn_minutes,
                 window_warning_minutes: base.window_warning_minutes,
@@ -223,30 +265,12 @@ export function InboxRulesCard({ canManage }: { canManage: boolean }) {
                 </div>
             </CardHeader>
             <CardContent className="grid gap-4">
-                <Field
-                    label="New conversations"
-                    htmlFor="routing"
-                    className="sm:max-w-md"
-                    hint={
-                        value.can.auto_routing
-                            ? 'Automatic assignment picks the teammate who can reply on that number and has the fewest open conversations.'
-                            : 'Automatic assignment is not included in your plan.'
-                    }
-                >
-                    <Select
-                        value={value.routing}
-                        onValueChange={(v) => setDraft({ ...value, routing: v as InboxSettings['routing'] })}
-                        disabled={!canManage || !value.can.auto_routing}
-                    >
-                        <SelectTrigger id="routing">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="manual">Stay unassigned until someone takes them</SelectItem>
-                            <SelectItem value="round_robin">Assign automatically to the team</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </Field>
+                {/* Automatic, no manual mode (handoff II.3): the server decides, every screen shows the result. */}
+                <p className="rounded-md bg-muted px-3 py-2 text-[13px]">
+                    New chats are assigned automatically: a returning customer to their contact owner if available, otherwise to the available agent with the
+                    fewest chats waiting. Nobody available: they wait in Unassigned and go to the first agent who becomes available. Anyone can reply sooner;
+                    the first reply claims the chat.
+                </p>
                 <div className="grid gap-3 sm:grid-cols-3">
                     <Field label="Waiting timer turns amber after (minutes)" htmlFor="reply-warn" hint="The live “Waiting …” timer on chats that need a reply.">
                         <Input
@@ -362,37 +386,55 @@ function NumberHours({ value, disabled, onChange }: { value: InboxSettings; disa
     );
 }
 
-/** Closed dates, added in advance (Eid, National Day…). */
+/** Holidays and special hours (handoff II.5): name, from and to dates, closed or one time range (e.g. Ramadan). */
 function Holidays({ value, disabled, onChange }: { value: InboxSettings; disabled: boolean; onChange: (v: InboxSettings['holidays']) => void }) {
-    const [date, setDate] = useState('');
+    const [from, setFrom] = useState('');
+    const [to, setTo] = useState('');
     const [name, setName] = useState('');
+    const [closed, setClosed] = useState(true);
+    const [openFrom, setOpenFrom] = useState('10:00');
+    const [openTo, setOpenTo] = useState('16:00');
     const today = new Date().toISOString().slice(0, 10);
     const add = () => {
-        if (!date || value.holidays.some((h) => h.date === date)) return;
-        onChange([...value.holidays, { date, name: name.trim() }].sort((a, b) => a.date.localeCompare(b.date)));
-        setDate('');
+        if (!from) return;
+        const end = to && to >= from ? to : from;
+        onChange(
+            [...value.holidays, { from, to: end, name: name.trim(), closed, open_from: closed ? null : openFrom, open_to: closed ? null : openTo }].sort(
+                (a, b) => a.from.localeCompare(b.from),
+            ),
+        );
+        setFrom('');
+        setTo('');
         setName('');
     };
 
     return (
         <div className="grid gap-2 rounded-md border p-3">
             <div>
-                <p className="text-[13.5px] font-semibold">Holidays</p>
-                <p className="text-[12.5px] text-muted-foreground">Closed all day. The after-hours reply says the next opening day.</p>
+                <p className="text-[13.5px] font-semibold">Holidays and special hours</p>
+                <p className="text-[12.5px] text-muted-foreground">
+                    They replace the weekly hours on those dates and apply to every number. Islamic holidays move with the moon sighting: add them when
+                    announced.
+                </p>
             </div>
-            {value.holidays.length === 0 && <p className="text-[12.5px] text-muted-foreground">No holidays added.</p>}
+            {value.holidays.length === 0 && <p className="text-[12.5px] text-muted-foreground">No holidays or special hours added.</p>}
             <ul className="grid gap-1">
-                {value.holidays.map((h) => (
-                    <li key={h.date} className={`flex items-center gap-3 text-[13px] ${h.date < today ? 'text-muted-foreground' : ''}`}>
-                        <span className="w-28 font-mono">{h.date}</span>
-                        <span className="flex-1">{h.name || 'Holiday'}</span>
+                {value.holidays.map((h, i) => (
+                    <li key={`${h.from}-${i}`} className={`flex items-center gap-3 text-[13px] ${h.to < today ? 'text-muted-foreground' : ''}`}>
+                        <span className="w-52 font-mono">
+                            {h.from}
+                            {h.to !== h.from ? ` – ${h.to}` : ''}
+                        </span>
+                        <span className="flex-1">
+                            {h.name || 'Special hours'} · {h.closed ? 'Closed' : `${h.open_from}–${h.open_to}`}
+                        </span>
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon-sm"
-                            aria-label={`Remove ${h.date}`}
+                            aria-label={`Remove ${h.name || h.from}`}
                             disabled={disabled}
-                            onClick={() => onChange(value.holidays.filter((x) => x.date !== h.date))}
+                            onClick={() => onChange(value.holidays.filter((_, j) => j !== i))}
                         >
                             <Trash2Icon />
                         </Button>
@@ -400,17 +442,43 @@ function Holidays({ value, disabled, onChange }: { value: InboxSettings; disable
                 ))}
             </ul>
             <div className="flex flex-wrap items-center gap-2">
-                <DateField className="w-44" aria-label="Holiday date" value={date} disabled={disabled} onChange={setDate} />
                 <Input
-                    className="w-56"
-                    placeholder="Eid Al Adha"
-                    aria-label="Holiday name"
+                    className="w-48"
+                    placeholder="UAE National Day"
+                    aria-label="Name"
                     value={name}
                     disabled={disabled}
                     maxLength={60}
                     onChange={(e) => setName(e.target.value)}
                 />
-                <Button type="button" variant="outline" size="sm" disabled={disabled || !date} onClick={add}>
+                <DateField className="w-40" aria-label="From" value={from} disabled={disabled} onChange={setFrom} />
+                <span className="text-muted-foreground">to</span>
+                <DateField className="w-40" aria-label="To" value={to} disabled={disabled} onChange={setTo} />
+                <label className="flex items-center gap-2 text-[13px]">
+                    <Switch checked={closed} disabled={disabled} onCheckedChange={setClosed} /> Closed all day
+                </label>
+                {!closed && (
+                    <>
+                        <Input
+                            type="time"
+                            className="w-28"
+                            aria-label="Opens"
+                            value={openFrom}
+                            disabled={disabled}
+                            onChange={(e) => setOpenFrom(e.target.value)}
+                        />
+                        <span className="text-muted-foreground">to</span>
+                        <Input
+                            type="time"
+                            className="w-28"
+                            aria-label="Closes"
+                            value={openTo}
+                            disabled={disabled}
+                            onChange={(e) => setOpenTo(e.target.value)}
+                        />
+                    </>
+                )}
+                <Button type="button" variant="outline" size="sm" disabled={disabled || !from} onClick={add}>
                     <PlusIcon /> Add
                 </Button>
             </div>
@@ -533,6 +601,171 @@ export function CannedResponsesCard({ canManage, limit }: { canManage: boolean; 
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+        </Card>
+    );
+}
+
+/**
+ * Outside business hours (handoff II.5): the away message, what happens to new chats, and who hears
+ * about chats whose window closes before you open.
+ */
+export function AfterHoursCard({ canManage }: { canManage: boolean }) {
+    const query = useInboxSettings();
+    const saveSettings = useSaveInboxSettings();
+    const members = useMembers(canManage);
+    const [draft, setDraft] = useState<InboxSettings | null>(null);
+    const [saving, setSaving] = useState(false);
+    const value = draft ?? query.data ?? null;
+    if (!value) return <Skeleton className="h-64" />;
+    const away = value.away ?? { enabled: true, text: '' };
+    const save = async () => {
+        setSaving(true);
+        try {
+            await saveSettings(
+                { away: value.away, outside_hours: value.outside_hours, alert_membership_id: value.alert_membership_id ?? null },
+                'Outside business hours',
+            );
+            setDraft(null);
+        } catch (e) {
+            toast.error(firstError(e));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <div>
+                    <CardTitle>Outside business hours</CardTitle>
+                    <CardDescription>What customers get and what happens to new chats while you’re closed.</CardDescription>
+                </div>
+            </CardHeader>
+            <CardContent className="grid gap-4 text-[13px]">
+                <label className="flex items-center justify-between gap-3">
+                    <span>
+                        <b className="block font-semibold">Away message</b>
+                        <span className="text-muted-foreground">
+                            Once per customer per closed period, inside the window they just opened (no template). Not sent if a teammate wrote to them in the
+                            last 30 minutes. It doesn’t count as a reply.
+                        </span>
+                    </span>
+                    <Switch checked={away.enabled} disabled={!canManage} onCheckedChange={(enabled) => setDraft({ ...value, away: { ...away, enabled } })} />
+                </label>
+                <textarea
+                    value={away.text}
+                    disabled={!canManage || !away.enabled}
+                    rows={3}
+                    maxLength={1000}
+                    aria-label="Away message"
+                    onChange={(e) => setDraft({ ...value, away: { ...away, text: e.target.value } })}
+                    className="rounded-md border bg-transparent px-3 py-2 text-[16px] sm:text-[13px]"
+                />
+                <p className="-mt-2 text-[12px] text-muted-foreground">
+                    {'{first_name}'}, {'{opens_at}'} (“tomorrow at 09:00”, “on Friday 4 Dec at 09:00”) and {'{hours}'} are filled in for each customer.
+                </p>
+                <Field label="New chats while closed" htmlFor="outside-hours" className="sm:max-w-md">
+                    <Select
+                        value={value.outside_hours ?? 'hold'}
+                        disabled={!canManage}
+                        onValueChange={(v) => setDraft({ ...value, outside_hours: v as 'hold' | 'available' })}
+                    >
+                        <SelectTrigger id="outside-hours">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="hold">Hold until you open (recommended)</SelectItem>
+                            <SelectItem value="available">Keep assigning to anyone set to Available (on-call cover)</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </Field>
+                <Field
+                    label="Alert when a window closes before you open"
+                    htmlFor="alert-person"
+                    className="sm:max-w-md"
+                    hint="They get one bell entry and push, even in their quiet hours. Nobody chosen: the chat is still labelled “Closes before you open”."
+                >
+                    <Select
+                        value={value.alert_membership_id ?? '__none__'}
+                        disabled={!canManage}
+                        onValueChange={(v) => setDraft({ ...value, alert_membership_id: v === '__none__' ? null : v })}
+                    >
+                        <SelectTrigger id="alert-person">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="__none__">Nobody</SelectItem>
+                            {(members.data?.data ?? [])
+                                .filter((m) => m.status === 'active')
+                                .map((m) => (
+                                    <SelectItem key={m.id} value={m.id}>
+                                        {m.user?.name ?? 'Teammate'}
+                                    </SelectItem>
+                                ))}
+                        </SelectContent>
+                    </Select>
+                </Field>
+                {canManage && (
+                    <div className="flex justify-end">
+                        <Button onClick={save} disabled={saving || draft === null}>
+                            {saving ? 'Saving…' : 'Save'}
+                        </Button>
+                    </div>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+type CheckResult = { open: boolean; away_message: string | null; assigned_at: string | null; opens_label: string | null; window_survives: boolean };
+
+/** Settings › Business hours › Check a time: open or closed, the exact away message, when it is assigned, whether the window survives. */
+export function CheckTimeCard() {
+    const [at, setAt] = useState('');
+    const [result, setResult] = useState<CheckResult | null>(null);
+    const check = async () => {
+        if (!at) return;
+        try {
+            // The picked time is UAE time.
+            const iso = `${at}:00+04:00`;
+            setResult((await api<{ data: CheckResult }>(`tenant/inbox-settings/check?at=${encodeURIComponent(iso)}`)).data);
+        } catch (e) {
+            toast.error(firstError(e));
+        }
+    };
+    const uae = (iso: string) =>
+        new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+    return (
+        <Card>
+            <CardHeader>
+                <div>
+                    <CardTitle>Check a time</CardTitle>
+                    <CardDescription>Pick a date and time (UAE time) to see what a customer writing then would get.</CardDescription>
+                </div>
+            </CardHeader>
+            <CardContent className="grid gap-3 text-[13px]">
+                <div className="flex flex-wrap items-center gap-2">
+                    <Input type="datetime-local" className="w-60" aria-label="Date and time, UAE time" value={at} onChange={(e) => setAt(e.target.value)} />
+                    <Button variant="outline" onClick={() => void check()} disabled={!at}>
+                        Check
+                    </Button>
+                </div>
+                {result && (
+                    <div className="grid gap-1 rounded-md border p-3">
+                        <b className="font-semibold">{result.open ? 'Open' : `Closed · opens ${result.opens_label ?? 'soon'}`}</b>
+                        {result.away_message && <p className="rounded-md bg-muted px-3 py-2">{result.away_message}</p>}
+                        {result.assigned_at && <span>Assigned {result.open ? 'straight away' : `at ${uae(result.assigned_at)}`}</span>}
+                        {!result.open && (
+                            <span className={result.window_survives ? '' : 'font-semibold text-bad'}>
+                                {result.window_survives
+                                    ? 'Their 24-hour window lasts until you open.'
+                                    : 'Their window closes before you open: a template will be needed.'}
+                            </span>
+                        )}
+                    </div>
+                )}
+            </CardContent>
         </Card>
     );
 }

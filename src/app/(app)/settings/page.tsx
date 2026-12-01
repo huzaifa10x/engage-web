@@ -3,7 +3,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Field, FormError } from '@/components/app/field';
@@ -11,9 +11,8 @@ import { PageHeader } from '@/components/app/page-header';
 import { useSession } from '@/components/app/session';
 import { TwoFactorCard } from '@/components/auth/two-factor';
 import { EmailNotificationsCard, RememberedDevicesCard } from '@/components/settings/account-cards';
-import { BusinessHoursCard, CannedResponsesCard, InboxRulesCard } from '@/components/settings/inbox-cards';
+import { CannedResponsesCard, InboxRulesCard } from '@/components/settings/inbox-cards';
 import { PhoneNotificationsCard } from '@/components/settings/phone-notifications-card';
-import { ReplyPromiseCard } from '@/components/settings/reply-promise-card';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -373,12 +372,11 @@ function WorkspaceForm({ tenant, canManage, section }: { tenant: Tenant; canMana
     );
 }
 
-type Tab = 'workspace' | 'company' | 'hours' | 'inbox' | 'data' | 'notifications' | 'security';
+type Tab = 'workspace' | 'company' | 'inbox' | 'data' | 'notifications' | 'security';
 
 const TABS: [Tab, string][] = [
     ['workspace', 'Workspace'],
     ['company', 'Company'],
-    ['hours', 'Business hours'],
     ['inbox', 'Inbox'],
     ['data', 'Data'],
     ['notifications', 'Email notifications'],
@@ -403,6 +401,11 @@ export default function SettingsPage() {
     // Data (exports, retention, deleting the workspace) is the Owner's.
     const owner = membership.role?.key === 'owner' && membership.role.is_system;
     const tabs = (full ? TABS : TABS.filter(([t]) => PERSONAL.includes(t))).filter(([t]) => t !== 'data' || owner);
+    // Business hours moved to its own page (Settings › Inbox › Business hours).
+    const askedHours = params.get('tab') === 'hours';
+    useEffect(() => {
+        if (askedHours) router.replace('/settings/hours');
+    }, [askedHours, router]);
     const asked = params.get('tab') as Tab | null;
     const tab: Tab = asked && tabs.some(([t]) => t === asked) ? asked : (tabs[0]?.[0] ?? 'security');
     const open = (t: Tab) => {
@@ -416,7 +419,7 @@ export default function SettingsPage() {
         <>
             <PageHeader
                 title="Settings"
-                description="Your workspace, company, opening hours, inbox, email notifications and sign-in. Plans, cards and invoices are on the Billing page."
+                description="Your workspace, company, saved replies, data, notifications and sign-in. Business hours, pipeline stages, contact fields and Plan and billing have their own pages in the Settings menu."
             />
             <Tabs value={tab} onValueChange={(v) => open(v as Tab)}>
                 <TabsList className="mb-4 flex-wrap">
@@ -447,18 +450,6 @@ export default function SettingsPage() {
                     <RetentionCard canManage={can(P.ComplianceManage)} />
                     <ContactErasureCard />
                     <WorkspaceDeletionCard workspaceName={tenant.data.name} />
-                </div>
-            ) : tab === 'hours' ? (
-                <div className="grid gap-4">
-                    <BusinessHoursCard canManage={can(P.SettingsManage)} />
-                    <ReplyPromiseCard canManage={can(P.SettingsManage)} />
-                    <p className="text-[13px] text-muted-foreground">
-                        The after-hours auto reply for each number is in{' '}
-                        <Link href="/follow-ups" className="font-medium text-foreground underline-offset-2 hover:underline">
-                            Follow-ups &amp; Alerts
-                        </Link>
-                        .
-                    </p>
                 </div>
             ) : (
                 <div className="grid gap-4">

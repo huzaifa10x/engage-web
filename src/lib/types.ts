@@ -1099,7 +1099,14 @@ export type NumberConsent = {
 };
 
 /** What the plan allows: `limit` null = unlimited (`fair_use` is then the ceiling, if any); `advanced` = extra types and rules. */
-export type ContactFieldsAllowance = { limit: number | null; fair_use: number | null; advanced: boolean; types: ContactFieldType[]; used: number };
+export type ContactFieldsAllowance = {
+    limit: number | null;
+    fair_use: number | null;
+    advanced: boolean;
+    types: ContactFieldType[];
+    used: number;
+    last_changed?: LastChanged | null;
+};
 
 /** One condition of a segment. `field` is a built-in name or `attr:<custom field key>`. */
 export type SegmentRule = { field: string; op: string; value?: string | number };
@@ -1529,16 +1536,26 @@ export type CannedResponse = { id: string; shortcut: string; body: string };
 
 export type ConversationNote = { id: string; body: string; author: string; by_bot?: boolean; mine: boolean; mentions: string[]; created_at: string | null };
 
-export type DayHours = { open: boolean; from: string; to: string };
+/** One day: open or closed, and an optional second range after a break (split shifts). */
+export type DayHours = { open: boolean; from: string; to: string; from2?: string | null; to2?: string | null };
 
 export type WeekHours = Record<'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun', DayHours>;
+
+export type Holiday = { date?: string; from: string; to: string; name: string; closed: boolean; open_from: string | null; open_to: string | null };
 
 export type InboxSettings = {
     business_hours: { enabled: boolean; days: WeekHours };
     /** Different hours for some WhatsApp numbers (phone number id → week). */
     number_hours: Record<string, WeekHours>;
-    /** Closed dates (Eid, National Day…). */
-    holidays: { date: string; name: string }[];
+    /** Holidays and special hours: from–to dates, closed or one time range (handoff II.5). */
+    holidays: Holiday[];
+    /** Away message: once per customer per closed period; never counts as a reply. */
+    away?: { enabled: boolean; text: string };
+    /** New chats while closed: hold until opening, or keep assigning to anyone Available. */
+    outside_hours?: 'hold' | 'available';
+    /** Who gets the "window closes before you open" alert. */
+    alert_membership_id?: string | null;
+    last_changed?: LastChanged | null;
     routing: 'manual' | 'round_robin';
     timezone: string;
     /** First-response target (business hours) for "answered within target". */

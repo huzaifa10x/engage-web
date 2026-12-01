@@ -27,7 +27,7 @@ export default function FollowUpsPage() {
                 description="Settings for what answers when you are closed, who is alerted when a chat waits, the nudges sent when a customer goes quiet, and ratings and feedback. Your task list is in Follow-ups."
                 actions={
                     <Button asChild variant="outline">
-                        <Link href="/settings?tab=hours">
+                        <Link href="/settings/hours">
                             <ClockIcon /> Business hours
                         </Link>
                     </Button>

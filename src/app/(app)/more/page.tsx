@@ -60,6 +60,7 @@ export default function MorePage() {
             (i) =>
                 i.href &&
                 !i.heading &&
+                !i.desktopOnly &&
                 !ROOTS.has(i.href.split('?')[0]!) &&
                 isVisible(i) &&
                 (!i.permission || can(i.permission)) &&

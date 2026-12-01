@@ -432,7 +432,18 @@ export const useContactFieldsInfo = (enabled = true) =>
         enabled,
     });
 
-export type ContactFieldInput = { label: string; type?: ContactField['type']; options?: string[] | null; rules?: ContactField['rules'] | null };
+export type ContactFieldInput = {
+    label: string;
+    type?: ContactField['type'];
+    options?: string[] | null;
+    rules?: ContactField['rules'] | null;
+    group?: string | null;
+    help?: string | null;
+    required?: boolean;
+    show_in_inbox?: boolean;
+};
+
+export const reorderContactFields = (ids: string[]) => api('contact-fields/order', { method: 'PUT', body: { ids } });
 
 export const createContactField = (body: ContactFieldInput) => api<Data<ContactField>>('contact-fields', { method: 'POST', body }).then((r) => r.data);
 
@@ -1148,3 +1159,15 @@ export const usePipeline = (enabled = true) =>
 /** Make active: pins one of the customer's open deals to this chat (null unpins). */
 export const pinChatDeal = (conversationId: string, enquiryId: string | null) =>
     api<Data<ChatDeal>>(`conversations/${conversationId}/deal`, { method: 'PUT', body: { enquiry_id: enquiryId } }).then((r) => r.data);
+
+export type PipelineDraft = {
+    stages: { id?: string | null; name: string; color?: string | null }[];
+    won: { name: string };
+    lost: { name: string };
+    moves?: Record<string, string>;
+    lost_reasons?: { id?: string | null; name: string }[];
+    other?: boolean;
+    reason_moves?: Record<string, string | null>;
+    promote?: string[];
+};
+export const savePipeline = (draft: PipelineDraft) => api<Data<PipelineSettings>>('crm/pipeline', { method: 'PUT', body: draft }).then((r) => r.data);

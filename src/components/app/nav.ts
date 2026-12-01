@@ -3,6 +3,11 @@ import {
     BarChart3Icon,
     BellRingIcon,
     BotIcon,
+    ClockIcon,
+    KanbanSquareIcon,
+    ListIcon,
+    MessageSquareTextIcon,
+    UsersRoundIcon,
     CodeIcon,
     ContactIcon,
     CreditCardIcon,
@@ -51,6 +56,8 @@ export type NavItem = {
     sub?: boolean;
     /** Part of the Pro (Growth) offer: shows a "Pro" badge. */
     pro?: boolean;
+    /** Desktop only: not listed in the phone's More (editors the phone brief keeps on desktop). */
+    desktopOnly?: boolean;
 };
 export type NavSection = { title: string; items: NavItem[] };
 
@@ -69,9 +76,12 @@ export const NAV: NavSection[] = [
         items: [
             { label: 'Dashboard', icon: LayoutDashboardIcon, href: '/dashboard' },
             { label: 'Conversations', icon: InboxIcon, href: '/inbox', permission: P.InboxView },
-            { label: 'Contacts & CRM', icon: ContactIcon, href: '/contacts', permission: P.ContactsView },
+            // Contacts & CRM opens its submenu (handoff VII.1), as Growth Hub does: no tabs on the pages.
+            { label: 'Contacts & CRM', icon: ContactIcon, heading: true },
+            { label: 'Contacts', icon: ContactIcon, href: '/contacts', permission: P.ContactsView, sub: true },
+            { label: 'Pipeline', icon: KanbanSquareIcon, href: '/contacts?tab=deals', permission: P.ContactsView, sub: true },
             // The task list: every customer's next steps by due date (audit MOB-002).
-            { label: 'Follow-ups', icon: ListChecksIcon, href: '/next-steps', permission: P.ContactsView },
+            { label: 'Follow-ups', icon: ListChecksIcon, href: '/next-steps', permission: P.ContactsView, sub: true },
         ],
     },
     {
@@ -108,14 +118,21 @@ export const NAV: NavSection[] = [
     {
         title: 'Account',
         items: [
-            { label: 'Channels', icon: PhoneIcon, href: '/channels', permission: P.ChannelsView },
-            { label: 'Team & Roles', icon: UsersIcon, href: '/team', permission: P.TeamView },
             { label: 'Consent & Privacy', icon: ShieldCheckIcon, href: '/consent', permission: P.ComplianceView },
             { label: 'Integrations', icon: PlugIcon, href: '/integrations', permission: P.IntegrationsView },
             { label: 'Developer', icon: CodeIcon, href: '/developer', permission: P.DeveloperView },
-            { label: 'Billing', icon: CreditCardIcon, href: '/billing', permission: P.BillingView },
-            { label: 'Settings', icon: SettingsIcon, href: '/settings', permission: P.SettingsView },
             { label: 'Audit log', icon: ListChecksIcon, href: '/audit-log', permission: P.AuditView },
+            // Settings opens its submenu (handoff VII.1): Inbox, Contacts & CRM, Workspace; Billing lives here.
+            { label: 'Settings', icon: SettingsIcon, heading: true },
+            { label: 'Business hours', icon: ClockIcon, href: '/settings/hours', permission: P.SettingsManage, sub: true, desktopOnly: true },
+            { label: 'WhatsApp numbers', icon: PhoneIcon, href: '/channels', permission: P.ChannelsView, sub: true },
+            { label: 'Saved replies', icon: MessageSquareTextIcon, href: '/settings?tab=inbox', permission: P.SettingsView, sub: true },
+            { label: 'Pipeline stages', icon: KanbanSquareIcon, href: '/settings/pipeline', permission: P.SettingsManage, sub: true, desktopOnly: true },
+            { label: 'Contact fields', icon: ListIcon, href: '/settings/fields', permission: P.SettingsManage, sub: true, desktopOnly: true },
+            { label: 'Contacts to review', icon: UsersRoundIcon, href: '/settings/duplicates', permission: P.SettingsManage, sub: true, desktopOnly: true },
+            { label: 'Team and roles', icon: UsersIcon, href: '/team', permission: P.TeamView, sub: true },
+            { label: 'Plan and billing', icon: CreditCardIcon, href: '/billing', permission: P.BillingView, sub: true },
+            { label: 'General', icon: SettingsIcon, href: '/settings', permission: P.SettingsView, sub: true },
         ],
     },
 ];

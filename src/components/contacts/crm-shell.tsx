@@ -23,36 +23,30 @@ export function CrmShell({ tab, children }: { tab: CrmTab; children: React.React
         <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex flex-wrap items-end justify-between gap-4 border-b bg-card px-6 pt-4">
                 <div className="pb-2">
-                    <h1 className="text-[17px] font-semibold tracking-tight">Contacts &amp; CRM</h1>
+                    <h1 className="text-[17px] font-semibold tracking-tight">
+                        {tab === 'deals' ? 'Pipeline' : tab === 'sync' ? 'Fields & sync' : 'Contacts'}
+                        {tabs.find(([k]) => k === tab)?.[2] != null && (
+                            <span className="ml-2 text-[13px] font-normal text-muted-foreground tabular-nums">{tabs.find(([k]) => k === tab)?.[2]}</span>
+                        )}
+                    </h1>
                     <span className="text-[12px] text-muted-foreground">
                         Same records as the Team Inbox · {provider === 'none' ? 'No CRM connected' : 'HubSpot connected'}
                     </span>
                 </div>
-                <nav className="flex gap-0.5 pb-2" aria-label="Contacts & CRM">
-                    {tabs.map(([k, l, n, href]) => (
-                        <Link
-                            key={k}
-                            href={href}
-                            scroll={false}
-                            aria-current={tab === k ? 'page' : undefined}
-                            className={cn(
-                                'inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold transition-colors duration-150 motion-reduce:transition-none',
-                                tab === k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                            )}
-                        >
-                            {l}
-                            {n !== null && (
-                                <span
-                                    className={cn(
-                                        'inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] tabular-nums',
-                                        tab === k ? 'bg-white/30 text-primary-foreground' : 'bg-muted text-ink-2',
-                                    )}
-                                >
-                                    {n}
-                                </span>
-                            )}
+                {/* Contacts and Pipeline are in the Contacts & CRM submenu (handoff VII.1): no tabs on the page. */}
+                <nav className="flex items-center gap-3 pb-2 text-[13px]" aria-label="Contacts & CRM">
+                    {tabs
+                        .filter(([k]) => k !== tab && k === 'sync')
+                        .map(([k, l, , href]) => (
+                            <Link key={k} href={href} scroll={false} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                                {l}
+                            </Link>
+                        ))}
+                    {tab === 'sync' && (
+                        <Link href="/contacts" scroll={false} className="text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+                            Back to Contacts
                         </Link>
-                    ))}
+                    )}
                 </nav>
             </div>
             <div className="min-h-0 min-w-0 flex-1 px-4 pt-4 pb-16 sm:px-6">{children}</div>

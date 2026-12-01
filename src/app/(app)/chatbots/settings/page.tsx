@@ -82,7 +82,7 @@ export default function BotSettingsPage() {
                     </tbody>
                 </table>
                 <p className="cb-small cb-muted" style={{ marginTop: 8 }}>
-                    Opening hours: <Link href="/settings?tab=hours">Settings › Business hours</Link>. Company name and address:{' '}
+                    Opening hours: <Link href="/settings/hours">Settings › Business hours</Link>. Company name and address:{' '}
                     <Link href="/settings?tab=company">Settings › Company</Link>.
                 </p>
             </div>

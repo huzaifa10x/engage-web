@@ -77,7 +77,7 @@ export function MobileAgents({ agentId }: { agentId: string | null }) {
                 actions={
                     can(P.SettingsView) ? (
                         <Link
-                            href="/settings?tab=hours"
+                            href="/settings/hours"
                             aria-label="Reply alert settings"
                             className="grid size-10 place-items-center rounded-full text-ink-2 active:bg-muted"
                         >

@@ -2,7 +2,8 @@
 
 import { ChevronDownIcon } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 
 import { Logo, LogoMark } from '@/components/brand/logo';
 import { useStored } from '@/hooks/use-stored';
@@ -28,7 +29,20 @@ function parseGroups(raw: string): Record<string, boolean> {
  * The app's main menu. `rail`: icons only (64px), for sections with a menu of their own (Chatbots &
  * Flows), so the section's submenu stays open beside it with room for the work.
  */
-export function Sidebar({ onNavigate, rail = false }: { onNavigate?: () => void; rail?: boolean }) {
+/** The menu with the page's query string, so /contacts and /contacts?tab=deals highlight apart. */
+export function Sidebar(props: { onNavigate?: () => void; rail?: boolean }) {
+    return (
+        <Suspense fallback={<SidebarMenu {...props} search="" />}>
+            <SidebarWithSearch {...props} />
+        </Suspense>
+    );
+}
+
+function SidebarWithSearch(props: { onNavigate?: () => void; rail?: boolean }) {
+    return <SidebarMenu {...props} search={useSearchParams().toString()} />;
+}
+
+function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => void; rail?: boolean; search: string }) {
     const pathname = usePathname();
     const { can, me, membership } = useSession();
     const roleKey = membership.role?.key;
@@ -47,9 +61,19 @@ export function Sidebar({ onNavigate, rail = false }: { onNavigate?: () => void;
                 .map(([k, v]) => `${k}:${v ? 1 : 0}`)
                 .join(','),
         );
-    const matches = (h?: string) => {
-        const b = h?.split('?')[0];
-        return !!b && (pathname === b || pathname.startsWith(`${b}/`));
+    // A link with a query (/contacts?tab=deals) matches only that query; a plain link on the same page
+    // (/contacts, /settings) only when no other link of that page claims the current query.
+    const current = new URLSearchParams(search);
+    const allHrefs = NAV.flatMap((sec) => sec.items.map((i) => i.href)).filter((h): h is string => !!h);
+    const matches = (h?: string): boolean => {
+        if (!h) return false;
+        const [b, q] = h.split('?');
+        if (q) return pathname === b && [...new URLSearchParams(q)].every(([k, v]) => current.get(k) === v);
+        if (pathname === b) return !allHrefs.some((o): boolean => o !== h && o.startsWith(`${b}?`) && matches(o));
+        return (
+            pathname.startsWith(`${b}/`) &&
+            !allHrefs.some((o) => o !== h && !o.includes('?') && o.startsWith(`${b}/`) && (pathname === o || pathname.startsWith(`${o}/`)))
+        );
     };
 
     if (rail) {
@@ -140,7 +164,8 @@ export function Sidebar({ onNavigate, rail = false }: { onNavigate?: () => void;
                             subs.push(next);
                         }
 
-                        return roleAllows(i, roleKey, subs);
+                        // A group with nothing to open is not shown.
+                        return subs.length > 0 && roleAllows(i, roleKey, subs);
                     });
                     if (items.length === 0) return null;
 

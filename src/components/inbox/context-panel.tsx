@@ -860,7 +860,7 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
                                         )}
                                         {canEdit && <DropdownMenuItem onSelect={() => setNewDeal(true)}>New deal</DropdownMenuItem>}
                                         <DropdownMenuItem asChild>
-                                            <Link href="/contacts?tab=stages">Manage stages</Link>
+                                            <Link href="/settings/pipeline">Manage stages</Link>
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>

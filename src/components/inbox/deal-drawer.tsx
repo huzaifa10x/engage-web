@@ -128,7 +128,7 @@ export function DealDrawer({
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <Link href="/contacts?tab=stages" className="text-[12px] text-muted-foreground underline-offset-2 hover:underline">
+                                    <Link href="/settings/pipeline" className="text-[12px] text-muted-foreground underline-offset-2 hover:underline">
                                         Manage stages
                                     </Link>
                                 </div>
