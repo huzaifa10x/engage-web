@@ -304,6 +304,8 @@ export type Contact = {
     /** The number this contact was synced from (WhatsApp Business app); null when it did not come from a sync. */
     synced_from?: { id: string; display_phone_number: string | null; verified_name: string | null; status: string } | null;
     consent_state: ConsentState;
+    /** One contact: marketing consent per WhatsApp number. */
+    consents?: NumberConsent[];
     opted_out_at: string | null;
     /** The Subscribe / Unsubscribe question was sent then and is waiting for an answer. */
     consent_requested_at?: string | null;
@@ -706,6 +708,9 @@ export type Conversation = {
     held_until?: string | null;
     /** Its 24-hour window ends before the business opens. */
     closes_before_open?: boolean;
+    /** One chat: its active deal and "Returning customer" (handoff III). */
+    deal?: ChatDeal;
+    pinned_enquiry_id?: string | null;
     /** Lists: the active deal's stage from the workspace's own stages, or "Returning customer" (handoff II). */
     row_stage?: { name: string; color: string; returning: boolean } | null;
     /** The wait started from a paid ad (top of the Needs reply queue). */
@@ -1038,7 +1043,60 @@ export type ContactFieldType = 'text' | 'number' | 'date' | 'email' | 'url' | 'p
 /** Validation rules (Enterprise). Which apply depends on the type: number → min/max, text → lengths and pattern. */
 export type ContactFieldRules = { required?: boolean; min?: number; max?: number; min_length?: number; max_length?: number; pattern?: string };
 
-export type ContactField = { id: string; key: string; label: string; type: ContactFieldType; options?: string[] | null; rules?: ContactFieldRules };
+export type ContactField = {
+    id: string;
+    key: string;
+    label: string;
+    type: ContactFieldType;
+    options?: string[] | null;
+    rules?: ContactFieldRules;
+    /** Settings › Contact fields (handoff VI.3). */
+    group?: string | null;
+    help?: string | null;
+    required?: boolean;
+    show_in_inbox?: boolean;
+    position?: number;
+    contacts?: number;
+    segments?: number;
+};
+
+/** Settings › Pipeline stages: the workspace's stages and lost reasons (handoff IV). */
+export type PipelineStage = { id: string; name: string; color: string; deals: number };
+export type PipelineSettings = {
+    stages: PipelineStage[];
+    won: PipelineStage | null;
+    lost: PipelineStage | null;
+    lost_reasons: { id: string; name: string; deals: number }[];
+    other: boolean;
+    typed_reasons: { reason: string; deals: number }[];
+    retired_reasons: { reason: string; deals: number }[];
+    last_changed: { stages: LastChanged | null; lost_reasons: LastChanged | null };
+};
+export type LastChanged = { by: string | null; at: string; summary: string };
+
+/** A chat's active deal (handoff III.2): pinned if still open, otherwise the open deal updated last. */
+export type ChatDeal = {
+    active_deal: {
+        id: string;
+        title: string | null;
+        value: string | number | null;
+        stage: { id: string; name: string; color: string; group: StageGroup } | null;
+        owner_membership_id: string | null;
+        pinned: boolean;
+    } | null;
+    open_deals: number;
+    returning_customer: boolean;
+};
+
+/** Marketing consent for one WhatsApp number (handoff VI.2). */
+export type NumberConsent = {
+    phone_number_id: string;
+    number: string | null;
+    name: string | null;
+    state: ConsentState;
+    source: string | null;
+    changed_at: string | null;
+};
 
 /** What the plan allows: `limit` null = unlimited (`fair_use` is then the ceiling, if any); `advanced` = extra types and rules. */
 export type ContactFieldsAllowance = { limit: number | null; fair_use: number | null; advanced: boolean; types: ContactFieldType[]; used: number };

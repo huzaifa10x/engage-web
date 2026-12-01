@@ -4,6 +4,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api, upload } from './api';
 import type {
+    ChatDeal,
+    PipelineSettings,
     ContactFunnel,
     ConversationEvent,
     CrmSync,
@@ -1136,3 +1138,13 @@ export const assignConversation = (id: string, membershipId: string | null, expe
 
 export const reopenConversation = (id: string) =>
     api<Data<Conversation>>(`conversations/${id}`, { method: 'PATCH', body: { status: 'open' } }).then((r) => r.data);
+
+// ── Inbox and CRM handoff: pipeline settings, the chat's active deal ─────────────────────────
+
+/** Stages and lost reasons (everyone who sees contacts reads them: the Lost sheet needs the reasons). */
+export const usePipeline = (enabled = true) =>
+    useQuery({ queryKey: ['crm', 'pipeline'], queryFn: () => api<Data<PipelineSettings>>('crm/pipeline').then((r) => r.data), enabled, staleTime: 60_000 });
+
+/** Make active: pins one of the customer's open deals to this chat (null unpins). */
+export const pinChatDeal = (conversationId: string, enquiryId: string | null) =>
+    api<Data<ChatDeal>>(`conversations/${conversationId}/deal`, { method: 'PUT', body: { enquiry_id: enquiryId } }).then((r) => r.data);

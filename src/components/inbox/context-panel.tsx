@@ -3,6 +3,7 @@
 import { assignmentText } from '@/lib/assignment';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon, PencilIcon, PhoneIcon, PlusIcon, TriangleAlertIcon, TrophyIcon, XIcon } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -15,6 +16,7 @@ import { SourceSection } from '@/components/growth/source-section';
 import { ContactOrders } from '@/components/inbox/contact-orders';
 import { Chip } from '@/components/inbox/conversation-list';
 import { DealDetailsDialog, EditContactDialog, Kv, NewDealDialog, StepDialog } from '@/components/inbox/inbox-dialogs';
+import { DealDrawer } from '@/components/inbox/deal-drawer';
 import { RingAvatar, TagChip } from '@/components/inbox/window-ring';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -28,9 +30,10 @@ import { P } from '@/lib/permissions';
 import {
     type Assignee,
     keys,
+    pinChatDeal,
     requestConsent,
-    setCurrentEnquiry,
     updateContactRecord,
+    useContactFields,
     useAssignees,
     useConversationEvents,
     useInboxTeams,
@@ -40,7 +43,7 @@ import {
     useTags,
     useWaitAlerts,
 } from '@/lib/queries';
-import type { Conversation, ConversationEvent, Enquiry, NextStep } from '@/lib/types';
+import type { Conversation, ConversationEvent, CrmStage, Enquiry, NextStep } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { HANDLE, useSwipeToClose } from '@/components/ui/swipe-to-close';
 
@@ -212,9 +215,18 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
             <div className="flex items-start gap-3 border-b px-4 py-4">
                 <RingAvatar name={contact.display_name} expiresAt={c.window.expires_at} className="size-12 text-[15px]" now={now} />
                 <div className="min-w-0 flex-1">
-                    <b className="block truncate text-[17px] font-semibold" dir="auto">
-                        {contact.display_name}
+                    <b className="flex min-w-0 items-center gap-1.5 text-[17px] font-semibold" dir="auto">
+                        <span className="truncate">{contact.display_name}</span>
+                        {c.deal?.returning_customer && (
+                            <span className="shrink-0 rounded-full border border-good/30 bg-good-bg px-1.5 text-[11px] font-semibold text-good">
+                                Returning customer
+                            </span>
+                        )}
                     </b>
+                    <span className="block truncate text-[12.5px] text-muted-foreground">
+                        Contact owner: {contact.owner?.name ?? 'None yet'}
+                        {c.assigned_name && c.assigned_name !== contact.owner?.name ? ` · Assigned to ${c.assigned_name}` : ''}
+                    </span>
                     <span className="block truncate text-[13px] text-muted-foreground">
                         {contact.phone ? fmtPhone(contact.phone) : contact.username ? `@${contact.username} · number hidden` : 'Number hidden by customer'}
                     </span>
@@ -244,6 +256,8 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
                     <XIcon />
                 </Button>
             </div>
+
+            <KeyFields contact={contact} />
 
             <Section title="Contact details">
                 <Kv k="Saved name" v={contact.name ?? <span className="text-faint">Not set</span>} />
@@ -353,7 +367,22 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
             </Section>
 
             <Section title="Marketing consent" badge={<Chip tone={consent[0]}>{consent[1]}</Chip>}>
-                <Kv k="Status" v={consent[1]} />
+                {/* Consent belongs to the WhatsApp number the customer opted in to (handoff VI.2). */}
+                {(contact.consents ?? []).length > 0 ? (
+                    (contact.consents ?? []).map((n) => (
+                        <Kv
+                            key={n.phone_number_id}
+                            k={`Marketing consent · ${n.name ?? n.number ?? 'WhatsApp number'}`}
+                            v={
+                                <Chip tone={n.state === 'opted_in' ? 'good' : n.state === 'opted_out' ? 'bad' : 'grey'}>
+                                    {n.state === 'opted_in' ? 'Opted in' : n.state === 'opted_out' ? 'Opted out' : 'Unknown'}
+                                </Chip>
+                            }
+                        />
+                    ))
+                ) : (
+                    <Kv k="Status" v={consent[1]} />
+                )}
                 {contact.consent_requested_at && contact.consent_state !== 'opted_in' && <Kv k="Asked" v={fmtWhen(contact.consent_requested_at, now)} />}
                 {contact.marketing_opted_out && <p className="rounded-md bg-warn-bg px-2.5 py-1.5 text-warn">Stopped marketing messages on WhatsApp.</p>}
                 {contact.consent_state !== 'opted_in' && can(P.InboxReply) && (
@@ -439,6 +468,46 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
 }
 
 /**
+ * Key fields (handoff III.1): every field set to Show in Inbox, in field order; the first 6 visible and
+ * the rest behind “Show N more”; an empty required field says Missing. Values are read-only here.
+ */
+function KeyFields({ contact }: { contact: NonNullable<Conversation['contact']> }) {
+    const fields = useContactFields(true);
+    const [all, setAll] = useState(false);
+    const shown = (fields.data ?? []).filter((f) => f.show_in_inbox).sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    if (shown.length === 0) return null;
+    const visible = all ? shown : shown.slice(0, 6);
+    const value = (v: unknown) => {
+        if (v === null || v === undefined || v === '') return null;
+        if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+        if (Array.isArray(v)) return v.join(', ');
+
+        return String(v);
+    };
+
+    return (
+        <div className="border-b px-4 py-3 text-[13px]">
+            {visible.map((f) => {
+                const v = value(contact.attributes?.[f.key]);
+
+                return (
+                    <Kv
+                        key={f.id}
+                        k={f.label}
+                        v={v ?? (f.required ? <span className="font-semibold text-warn">Missing</span> : <span className="text-faint">—</span>)}
+                    />
+                );
+            })}
+            {shown.length > 6 && (
+                <button type="button" className="mt-1 text-[12px] font-semibold text-brand-600 hover:underline" onClick={() => setAll(!all)}>
+                    {all ? 'Show less' : `Show ${shown.length - 6} more`}
+                </button>
+            )}
+        </div>
+    );
+}
+
+/**
  * The Sales card (3.5): what the customer wants, what it is worth, and what happens next. Tap a stage dot to
  * move the deal; Won and Lost ask what they need. Edits save to the same deal used in Contacts & CRM and
  * never change the chat, its reply state or the WhatsApp window.
@@ -455,8 +524,22 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
     const steps = useNextSteps(contact.id);
     const stages = useStages(true);
     const all = deals.data ?? [];
-    const d = all.find((e) => e.current) ?? null;
+    // The chat's active deal (handoff III.2): pinned if still open, otherwise the open deal updated last; never Won or Lost.
+    const activeId = c.deal?.active_deal?.id ?? null;
+    const d = all.find((e) => e.id === activeId && e.open) ?? null;
+    const openDeals = all.filter((x) => x.open);
     const others = all.filter((x) => x !== d).sort((a, b) => Number(b.open) - Number(a.open));
+    const [drawer, setDrawer] = useState<Enquiry | null>(null);
+    const [closingFor, setClosingFor] = useState<{ deal: Enquiry; stage: CrmStage } | null>(null);
+    // A deal other than the active one, moved from its drawer.
+    const moveOther = async (x: Enquiry, stageId: string) => {
+        try {
+            await api(`contacts/${contact.id}/stage`, { method: 'POST', body: { stage_id: stageId, version: x.stage_version, enquiry_id: x.id, via: 'chat' } });
+            refreshAll();
+        } catch (e) {
+            toast.error(errorMessage(e));
+        }
+    };
     const open = (steps.data ?? []).filter((s) => s.status === 'open').sort((a, b) => +new Date(a.due_at) - +new Date(b.due_at));
     const main = open.find((s) => (d ? s.enquiry_id === d.id : !s.enquiry_id)) ?? null;
     const extra = open.filter((s) => s !== main);
@@ -520,16 +603,20 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
             toast.error(errorMessage(e));
         }
     };
+    // Make active: pins the deal to this chat, for every agent on it (handoff III.2).
     const workOn = async (x: Enquiry) => {
         try {
-            await setCurrentEnquiry(contact.id, x.id);
+            await pinChatDeal(c.id, x.id);
             setViewing(null);
             refreshAll();
-            toast.success(`Sales card now shows “${x.title ?? `Enquiry ${x.number}`}” · the chat is unchanged`);
+            void qc.invalidateQueries({ queryKey: keys.conversation(c.id) });
+            toast.success(`“${x.title ?? `Deal ${x.number}`}” is now this chat’s active deal`);
         } catch (e) {
             toast.error(errorMessage(e));
         }
     };
+    // "Move to X →": the next stage in the workspace's order, skipping Lost; Won after the last open stage.
+    const nextStage = d ? (pipe[pipe.findIndex((s) => s.id === d.stage?.id) + 1] ?? (d.stage ? null : pipe[0])) : null;
     useEffect(() => {
         // A real Won: one small tick burst on the card.
         const el = burstRef.current;
@@ -597,7 +684,7 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
     );
     const othersList = others.length > 0 && (
         <div className="mt-3 border-t pt-2.5">
-            <p className="mb-1.5 text-[11px] text-muted-foreground">{d ? 'Other deals' : 'Deals'} for this customer</p>
+            <p className="mb-1.5 text-[11px] text-muted-foreground">{d ? 'Other deals' : 'Closed deals'} for this customer</p>
             {others.map((x) => (
                 <div key={x.id} className="grid gap-1.5 py-1.5">
                     <span className="min-w-0">
@@ -609,12 +696,12 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
                         </small>
                     </span>
                     <span className="flex gap-1.5">
-                        <Button size="sm" variant="outline" className="h-7 px-2 text-[12px]" onClick={() => setViewing(x)}>
-                            View details
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-[12px]" onClick={() => setDrawer(x)}>
+                            View deal
                         </Button>
-                        {x.open && canEdit && (
+                        {x.open && canMove && (
                             <Button size="sm" variant="outline" className="h-7 px-2 text-[12px]" onClick={() => void workOn(x)}>
-                                Work on this
+                                Make active
                             </Button>
                         )}
                     </span>
@@ -629,7 +716,22 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
     return (
         <div className="m-3 overflow-hidden rounded-lg border border-brand-500/40 bg-card">
             <div className="flex items-center gap-1.5 bg-brand-50 px-3.5 py-2 text-[11px] font-semibold tracking-[0.06em] text-brand-600 uppercase">
-                {d ? 'Sales' : 'Sales & follow-ups'}
+                {d ? 'Active deal' : 'Sales & follow-ups'}
+                {openDeals.length > 1 && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger className="rounded px-1 text-[12px] font-semibold tracking-normal normal-case hover:underline">
+                            {openDeals.length} open deals ▾
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-60">
+                            {openDeals.map((x) => (
+                                <DropdownMenuItem key={x.id} onSelect={() => (x.id === d?.id ? setDrawer(x) : void workOn(x))}>
+                                    <span className="min-w-0 flex-1 truncate">{x.title ?? `Deal ${x.number}`}</span>
+                                    <span className="text-[11px] text-muted-foreground">{x.id === d?.id ? 'Active' : 'Make active'}</span>
+                                </DropdownMenuItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
                 <span className="flex-1" />
                 {d && canEdit && (
                     <>
@@ -655,14 +757,14 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
                 {!d ? (
                     <>
                         <p className="text-[13px]">
-                            <b className="block font-semibold">No deal linked</b>
+                            <b className="block font-semibold">No open deal linked to this chat</b>
                             <span className="text-muted-foreground">Fine for support or general questions.</span>
                         </p>
                         {main && <div className="mt-2.5">{stepBox(main, 'Next step · customer task')}</div>}
                         {canEdit && (
                             <span className="mt-2.5 flex flex-wrap gap-1.5">
                                 <Button size="sm" variant="outline" onClick={() => setNewDeal(true)}>
-                                    <PlusIcon /> Create deal
+                                    <PlusIcon /> Add deal
                                 </Button>
                                 <Button size="sm" variant="outline" onClick={() => setStep({})}>
                                     <PlusIcon /> Add follow-up
@@ -716,35 +818,53 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
                                 );
                             })}
                         </ol>
-                        {!lost && d.group !== 'won' && canMove && (
-                            <>
-                                {/* Booked / Not booked: shortcuts to the Won and Lost stages (pilot kit). Won still needs proof. */}
-                                <span className="mb-1.5 flex gap-1.5">
-                                    {wonStage && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            className="flex-1"
-                                            onClick={() => setClosing(wonStage)}
-                                            title={`Moves the deal to ${wonStage.name}`}
-                                        >
-                                            <CheckIcon /> Booked
+                        {canMove && (
+                            <span className="mb-2.5 flex gap-1.5">
+                                {nextStage && (
+                                    <Button size="sm" className="flex-1" onClick={() => void goStage(nextStage)}>
+                                        Move to {nextStage.name} →
+                                    </Button>
+                                )}
+                                <Button size="sm" variant="outline" onClick={() => setDrawer(d)}>
+                                    View deal
+                                </Button>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button size="sm" variant="outline" aria-label="More deal actions">
+                                            ⋯
                                         </Button>
-                                    )}
-                                    {lostStage && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            className="flex-1"
-                                            onClick={() => setClosing(lostStage)}
-                                            title={`Moves the deal to ${lostStage.name}`}
-                                        >
-                                            Not booked
-                                        </Button>
-                                    )}
-                                </span>
-                                <p className="mb-2.5 text-center text-[11px] text-muted-foreground">or tap a stage to move the deal</p>
-                            </>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-56">
+                                        <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+                                            Change stage
+                                        </DropdownMenuLabel>
+                                        {[...pipe, ...(lostStage ? [lostStage] : [])].map((st) => (
+                                            <DropdownMenuItem key={st.id} disabled={st.id === d.stage?.id} onSelect={() => void goStage(st)}>
+                                                {st.name}
+                                                {st.id === d.stage?.id ? ' · now' : ''}
+                                            </DropdownMenuItem>
+                                        ))}
+                                        {openDeals.length > 1 && (
+                                            <>
+                                                <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+                                                    Switch active deal
+                                                </DropdownMenuLabel>
+                                                {openDeals
+                                                    .filter((x) => x.id !== d.id)
+                                                    .map((x) => (
+                                                        <DropdownMenuItem key={x.id} onSelect={() => void workOn(x)}>
+                                                            {x.title ?? `Deal ${x.number}`}
+                                                        </DropdownMenuItem>
+                                                    ))}
+                                            </>
+                                        )}
+                                        {canEdit && <DropdownMenuItem onSelect={() => setNewDeal(true)}>New deal</DropdownMenuItem>}
+                                        <DropdownMenuItem asChild>
+                                            <Link href="/contacts?tab=stages">Manage stages</Link>
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </span>
                         )}
                         {d.group === 'won' ? (
                             main ? (
@@ -809,6 +929,27 @@ function SalesCard({ c, now, owners }: { c: Conversation; now: number; owners: A
                 <CloseEnquiryDialog enquiry={d} stage={closing} open onOpenChange={(o) => !o && setClosing(null)} onWon={() => burst(burstRef.current)} />
             )}
             <DealDetailsDialog deal={viewing} onClose={() => setViewing(null)} onWorkOn={(x) => void workOn(x)} current={viewing?.id === d?.id} />
+            <DealDrawer
+                deal={drawer ? (all.find((x) => x.id === drawer.id) ?? drawer) : null}
+                onClose={() => setDrawer(null)}
+                chatId={c.id}
+                active={drawer?.id === d?.id}
+                onMakeActive={(x) => void workOn(x)}
+                onStage={(x, st) => {
+                    if ((st.group ?? 'open') !== 'open') return setClosingFor({ deal: x, stage: st });
+                    void moveOther(x, st.id);
+                }}
+                owners={owners}
+            />
+            {closingFor && (
+                <CloseEnquiryDialog
+                    enquiry={closingFor.deal}
+                    stage={closingFor.stage}
+                    open
+                    onOpenChange={(o) => !o && setClosingFor(null)}
+                    onDone={refreshAll}
+                />
+            )}
             {step && (
                 <StepDialog
                     contactId={contact.id}

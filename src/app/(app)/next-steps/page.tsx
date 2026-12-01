@@ -20,7 +20,7 @@ import type { NextStep } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 type Bucket = 'overdue' | 'today' | 'upcoming' | 'done';
-type Row = NextStep & { contact: { id: string; name: string; deleted: boolean } | null; chat_id: string | null };
+type Row = NextStep & { contact: { id: string; name: string; deleted: boolean } | null; chat_id: string | null; window_closed?: boolean };
 type Feed = { data: Row[]; meta: { counts: Record<Bucket, number>; everyone: boolean; can_see_everyone: boolean } };
 
 const EDGE: Record<Bucket, string> = { overdue: 'border-l-bad', today: 'border-l-warn', upcoming: 'border-l-line-2', done: 'border-l-good' };
@@ -133,7 +133,7 @@ function FollowUps() {
                         <div className="mt-2.5 flex flex-wrap gap-2">
                             {s.chat_id && (
                                 <Link
-                                    href={`/inbox?c=${s.chat_id}`}
+                                    href={`/inbox?c=${s.chat_id}${s.window_closed ? '&compose=template' : ''}`}
                                     className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border px-3 text-[13px] font-semibold"
                                 >
                                     <MessageCircleIcon className="size-4" aria-hidden /> Open chat

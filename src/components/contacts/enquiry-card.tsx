@@ -18,13 +18,14 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { P } from '@/lib/permissions';
 import { AED } from '@/lib/promise';
-import { keys, useAssignees, useNextSteps, useStages } from '@/lib/queries';
+import { keys, useAssignees, useNextSteps, usePipeline, useStages } from '@/lib/queries';
 import type { CrmStage, Enquiry, NextStep } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const PERIOD: Record<string, string> = { once: '', month: ' / month', year: ' / year' };
 
-export const LOST_REASONS = ['Chose another company', 'Too expensive', 'Dates or plans changed', 'Stopped replying', 'Not a real enquiry', 'Other'];
+/** The Other choice of the Lost sheet: a typed reason, stored as "Other: …". */
+const OTHER = '__other__';
 
 const STEP_TYPES: [NextStep['type'], string][] = [
     ['call', 'Call'],
@@ -115,6 +116,8 @@ export function CloseEnquiryDialog({
 
     const won = stage?.group === 'won';
     const needsRef = won && !enquiry.verified_paid;
+    const pipeline = usePipeline(open && stage?.group === 'lost');
+    const reasons = [...(pipeline.data?.lost_reasons ?? []).map((r) => r.name), ...(pipeline.data?.other !== false ? [OTHER] : [])];
     const move = useMoveEnquiry(enquiry, 'chat');
 
     const save = async () => {
@@ -125,9 +128,10 @@ export function CloseEnquiryDialog({
             reason = ref.trim();
         }
         if (stage.group === 'lost') {
+            // A reason is required (handoff IV.3): one of the workspace's reasons, or typed under Other.
             if (!lost) return setError('Choose why it was lost.');
-            if (lost === 'Other' && other.trim().length < 3) return setError('Say why it was lost.');
-            reason = lost === 'Other' ? other.trim() : lost + (other.trim() ? ` · ${other.trim()}` : '');
+            if (lost === OTHER && other.trim().length < 3) return setError('Type why it was lost.');
+            reason = lost === OTHER ? `Other: ${other.trim()}` : lost;
         }
         setError(null);
         try {
@@ -182,26 +186,35 @@ export function CloseEnquiryDialog({
                     )}
                     {stage?.group === 'lost' && (
                         <div className="grid gap-1.5">
-                            <Label htmlFor="lost-reason">Why was it lost?</Label>
-                            <Select value={lost} onValueChange={setLost}>
-                                <SelectTrigger id="lost-reason">
-                                    <SelectValue placeholder="Choose…" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {LOST_REASONS.map((r) => (
-                                        <SelectItem key={r} value={r}>
-                                            {r}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Input
-                                value={other}
-                                maxLength={150}
-                                onChange={(e) => setOther(e.target.value)}
-                                placeholder={lost === 'Other' ? 'Say why (required)' : 'Details (optional)'}
-                                aria-label="Details"
-                            />
+                            <Label id="lost-reason">Why was it lost?</Label>
+                            <div className="grid gap-1" role="radiogroup" aria-labelledby="lost-reason">
+                                {reasons.map((r) => (
+                                    <label
+                                        key={r}
+                                        className="flex min-h-10 items-center gap-2.5 rounded-md border px-3 py-2 has-checked:border-brand-500 has-checked:bg-brand-50"
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="lost-reason"
+                                            value={r}
+                                            checked={lost === r}
+                                            onChange={() => setLost(r)}
+                                            className="accent-[var(--brand-500)]"
+                                        />
+                                        {r === OTHER ? 'Other' : r}
+                                    </label>
+                                ))}
+                            </div>
+                            {lost === OTHER && (
+                                <Input
+                                    value={other}
+                                    maxLength={150}
+                                    onChange={(e) => setOther(e.target.value)}
+                                    placeholder="Type the reason (required)"
+                                    aria-label="Reason"
+                                    autoFocus
+                                />
+                            )}
                         </div>
                     )}
                     {openSteps.length > 0 && (
