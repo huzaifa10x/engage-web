@@ -4,7 +4,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { useSession } from '@/components/app/session';
-import { ExportContactsDialog } from '@/components/contacts/export-dialog';
 import { ImportContactsDialog } from '@/components/contacts/import-dialog';
 import { NewContactDialog } from '@/components/contacts/new-contact-dialog';
 import { useNow } from '@/components/inbox/conversation-list';
@@ -12,7 +11,7 @@ import { RingAvatar } from '@/components/inbox/window-ring';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fmtPhone } from '@/lib/inbox';
 import { P } from '@/lib/permissions';
-import { type ContactFilters, useContactCounts, useContactFunnel, useContacts, useSegments, useTags } from '@/lib/queries';
+import { type ContactFilters, useContactCounts, useContactFunnel, useContacts } from '@/lib/queries';
 import type { Contact, SegmentRule } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -69,9 +68,6 @@ export function ContactsScreen({ initialRules = [] }: { initialRules?: SegmentRu
     const [rules, setRules] = useState<SegmentRule[]>(initialRules);
     const [adding, setAdding] = useState(false);
     const [importing, setImporting] = useState(false);
-    const [exporting, setExporting] = useState(false);
-    const segments = useSegments(exporting);
-    const tags = useTags(exporting);
     useEffect(() => {
         const t = setTimeout(() => setQ(search.trim()), 200);
         return () => clearTimeout(t);
@@ -94,7 +90,6 @@ export function ContactsScreen({ initialRules = [] }: { initialRules?: SegmentRu
     return (
         <Screen>
             <ScreenHead title="Contacts & CRM" sub={sub}>
-                {can(P.ContactsExport) && <Btn onClick={() => setExporting(true)}>Export</Btn>}
                 {can(P.ContactsImport) && <Btn onClick={() => setImporting(true)}>Import</Btn>}
                 {can(P.ContactsCreate) && (
                     <Btn primary onClick={() => setAdding(true)}>
@@ -167,14 +162,6 @@ export function ContactsScreen({ initialRules = [] }: { initialRules?: SegmentRu
 
             <NewContactDialog open={adding} onOpenChange={setAdding} />
             <ImportContactsDialog open={importing} onOpenChange={setImporting} />
-            <ExportContactsDialog
-                open={exporting}
-                onOpenChange={setExporting}
-                current={filters}
-                segments={segments.data ?? []}
-                tags={tags.data ?? []}
-                syncNumbers={[]}
-            />
         </Screen>
     );
 }

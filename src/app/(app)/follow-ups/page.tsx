@@ -8,6 +8,7 @@ import { useSession } from '@/components/app/session';
 import { AutoReplyCard } from '@/components/settings/auto-reply-card';
 import { FeedbackCard } from '@/components/settings/feedback-card';
 import { FollowUpsCard } from '@/components/settings/followups-card';
+import { ReplyPromiseCard } from '@/components/settings/reply-promise-card';
 import { Button } from '@/components/ui/button';
 import { P } from '@/lib/permissions';
 
@@ -34,6 +35,7 @@ export default function FollowUpsPage() {
                 }
             />
             <div className="grid gap-4">
+                <ReplyPromiseCard canManage={canManage} />
                 <AutoReplyCard canManage={canManage} />
                 <FollowUpsCard canManage={canManage} />
                 <FeedbackCard canManage={canManage} />

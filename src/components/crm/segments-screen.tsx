@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 
 import { AddCondition, type ConditionDef, EditPopover, ruleText, useConditionDefs } from './conditions';
 import { ContactTable, DealStatus } from './contacts-screen';
-import { Btn, dayLabel, field, Screen, ScreenHead, td, th } from './ui';
+import { Btn, dayLabel, field, Screen, ScreenHead, td, th, whenFull } from './ui';
 
 const DAY = 86_400_000;
 const ago = (t: string | null | undefined, now: number) => {
@@ -43,7 +43,7 @@ const rulesText = (g: { match: 'all' | 'any'; rules: SegmentRule[] }, defs: Cond
 function UnusedTag() {
     return (
         <span
-            className="ml-1.5 rounded bg-warn-bg px-1.5 py-px text-[11px] font-semibold text-warn"
+            className="ml-1.5 rounded border bg-background px-[7px] py-px text-[11.5px] font-semibold text-ink-2"
             title="Not used for a campaign or follow-up list in 90 days"
         >
             Unused
@@ -311,7 +311,12 @@ export function SegmentScreen({ id, editing }: { id: string; editing: boolean })
     const segments = useSegments();
     const g = segments.data?.find((x) => x.id === id);
     const [fu, setFu] = useState(false);
+    const [tab, setTab] = useState<'members' | 'activity'>('members');
     const members = useContacts({ segment_id: id, sort: 'activity' });
+    const activity = useQuery({
+        queryKey: ['segments', id, 'activity'],
+        queryFn: () => api<{ data: { at: string; text: string }[] }>(`segments/${id}/activity`).then((r) => r.data),
+    });
     const rows = members.data?.pages.flatMap((p) => p.data) ?? [];
 
     if (segments.isLoading) return <Skeleton className="h-64" />;
@@ -323,7 +328,7 @@ export function SegmentScreen({ id, editing }: { id: string; editing: boolean })
             <BackLink />
             <ScreenHead
                 title={g.name}
-                sub={`Updates by itself as contacts change${g.created_by ? ` · created by ${g.created_by}` : ''}${g.created_at ? ` ${ago(g.created_at, now)}` : ''}${g.updated_at ? ` · last edited ${ago(g.updated_at, now)}` : ''}`}
+                sub={`Updates by itself as contacts change${g.created_by ? ` · created by ${g.created_by}` : ''}${g.created_at ? ` ${ago(g.created_at, now)}` : ''}${g.updated_at ? ` · last edited${g.edited_by ? ` by ${g.edited_by}` : ''} ${ago(g.updated_at, now)}` : ''}`}
             >
                 {can(P.ContactsUpdate) && <Btn onClick={() => router.push(`/segments/${g.id}?edit=1`)}>Edit</Btn>}
                 {can(P.ContactsUpdate) && <Btn onClick={() => setFu(true)}>Follow-up list</Btn>}
@@ -343,22 +348,58 @@ export function SegmentScreen({ id, editing }: { id: string; editing: boolean })
             <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
                 <span className="text-muted-foreground">{g.rules.length ? `Match ${g.match}:` : 'No conditions: every contact'}</span>
                 {g.rules.map((r, i) => (
-                    <span key={i} className="rounded-full border bg-card px-2.5 py-0.5 text-[12.5px]">
+                    <span key={i} className="rounded border bg-background px-2 py-px text-[11.5px] font-semibold whitespace-nowrap">
                         {ruleText(r, defs)}
                     </span>
                 ))}
                 {unused(g, now) && <UnusedTag />}
             </div>
-            <h2 className="text-[13px] font-[650]">
-                Members <span className="font-normal text-muted-foreground tabular-nums">{g.counts?.matched ?? ''}</span>
-            </h2>
-            <ContactTable
-                rows={rows}
-                loading={members.isLoading}
-                now={now}
-                empty="Nobody matches right now. Contacts join automatically when they meet the conditions."
-            />
-            {members.hasNextPage && (
+            <div role="tablist" className="flex gap-1 border-b">
+                {(
+                    [
+                        ['members', 'Members', g.counts?.matched],
+                        ['activity', 'Activity', activity.data?.length],
+                    ] as const
+                ).map(([k, label, n]) => (
+                    <button
+                        key={k}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === k}
+                        onClick={() => setTab(k)}
+                        className={cn(
+                            '-mb-px border-b-2 px-3 py-2 text-[13.5px] font-medium',
+                            tab === k ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+                        )}
+                    >
+                        {label} <span className="ml-1 text-[12px] font-normal text-muted-foreground tabular-nums">{n ?? ''}</span>
+                    </button>
+                ))}
+            </div>
+            {tab === 'activity' ? (
+                <div className="rounded-[10px] border bg-card px-4 py-3.5">
+                    {(activity.data ?? []).length === 0 ? (
+                        <p className="text-[12.5px] text-muted-foreground">{activity.isLoading ? 'Loading…' : 'Nothing yet.'}</p>
+                    ) : (
+                        <div className="flex flex-col gap-2.5 text-[13px]">
+                            {activity.data!.map((x, i) => (
+                                <div key={i} className="flex gap-2.5">
+                                    <time className="w-[92px] flex-none text-[12px] text-muted-foreground">{whenFull(x.at, now)}</time>
+                                    <span className="min-w-0">{x.text}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <ContactTable
+                    rows={rows}
+                    loading={members.isLoading}
+                    now={now}
+                    empty="Nobody matches right now. Contacts join automatically when they meet the conditions."
+                />
+            )}
+            {tab === 'members' && members.hasNextPage && (
                 <div className="flex justify-center">
                     <Btn onClick={() => members.fetchNextPage()} disabled={members.isFetchingNextPage}>
                         {members.isFetchingNextPage ? 'Loading…' : 'Load more'}
@@ -372,9 +413,9 @@ export function SegmentScreen({ id, editing }: { id: string; editing: boolean })
 
 function Stat({ n, label }: { n: React.ReactNode; label: string }) {
     return (
-        <div className="min-w-[150px] rounded-[10px] border bg-card px-4 py-3">
+        <div className="flex max-w-[280px] min-w-[150px] flex-1 flex-col rounded-[10px] border bg-card px-3.5 py-2.5">
             <b className="block text-[20px] font-[650] tabular-nums">{n}</b>
-            <span className="text-[12.5px] text-muted-foreground">{label}</span>
+            <span className="text-[12px] text-muted-foreground">{label}</span>
         </div>
     );
 }
@@ -409,6 +450,12 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
     const counts = useQuery({ queryKey: ['segments', 'preview', body], queryFn: () => previewSegment(body) });
     const preview = useContacts({ filter: JSON.stringify(body), sort: 'activity' });
     const first = preview.data?.pages[0]?.data.slice(0, 8) ?? [];
+    // Who joins and who leaves by name (handoff X): compares the saved members with the preview (first page of each).
+    const saved = useContacts({ segment_id: segment?.id ?? '', sort: 'activity' }, !!segment);
+    const before = saved.data?.pages[0]?.data ?? [];
+    const after = preview.data?.pages[0]?.data ?? [];
+    const joining = segment && saved.data ? after.filter((c) => !before.some((b) => b.id === c.id)) : [];
+    const leaving = segment && saved.data && preview.data ? before.filter((c) => !after.some((a) => a.id === c.id)) : [];
     const matched = counts.data?.matched ?? 0;
     const cancel = () => router.push(segment ? `/segments/${segment.id}` : '/segments');
 
@@ -437,8 +484,8 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
     return (
         <Screen>
             <BackLink />
-            <div className="flex flex-wrap items-center gap-3">
-                <div className="flex min-w-60 flex-1 flex-col">
+            <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex min-w-80 flex-col">
                     <input
                         autoFocus={!segment && !initial?.name}
                         value={name}
@@ -449,17 +496,18 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
                         placeholder="Untitled segment"
                         aria-label="Segment name"
                         aria-invalid={!!error}
-                        className="rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[22px] font-[650] tracking-[-0.01em] outline-none hover:border-input focus:border-ring focus:bg-card"
+                        className="-ml-2 rounded-lg border border-transparent bg-transparent px-2 py-1 text-[22px] font-[650] tracking-[-0.01em] outline-none hover:border-border focus:border-primary focus:bg-card"
                     />
                     {error && <span className="px-1 text-[12.5px] text-bad">{error}</span>}
                 </div>
                 <span className="text-[13px] text-muted-foreground">{segment ? 'Editing' : 'New segment'}</span>
+                <span className="flex-1" />
                 <Btn onClick={cancel}>Cancel</Btn>
                 <Btn primary disabled={saving} onClick={() => void save()}>
                     {segment ? 'Save changes' : 'Create segment'}
                 </Btn>
             </div>
-            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="grid items-start gap-4 min-[1100px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
                 <section className="flex flex-col gap-3 rounded-[10px] border bg-card px-4 py-3.5">
                     <b className="text-[13px] font-[650]">Who’s in it</b>
                     <div className="text-[13px] text-ink-2">
@@ -481,7 +529,9 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
                         )}
                         {rules.map((r, i) => (
                             <div key={i} className="flex items-center gap-1.5">
-                                {i > 0 && <span className="w-7 text-[12px] text-muted-foreground">{match === 'any' ? 'or' : 'and'}</span>}
+                                <span className="w-[30px] flex-none text-right text-[11px] font-semibold tracking-[.05em] text-muted-foreground uppercase">
+                                    {i > 0 ? (match === 'any' ? 'or' : 'and') : ''}
+                                </span>
                                 <EditPopover
                                     defs={defs}
                                     rule={r}
@@ -491,7 +541,7 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
                                     <button
                                         type="button"
                                         className={cn(
-                                            'rounded-md border bg-background px-2.5 py-1 text-left text-[13px] hover:border-[#c7cebc]',
+                                            'flex-1 rounded-lg border border-[#CFE7A0] bg-[#F3FADF] px-2.5 py-2 text-left text-[13.5px] font-medium text-foreground hover:border-primary',
                                             !defs.some((d) => d.field === r.field) && 'border-transparent bg-bad-bg text-bad',
                                         )}
                                     >
@@ -536,19 +586,31 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
                 </section>
                 <section className="flex flex-col gap-3 rounded-[10px] border bg-card px-4 py-3.5">
                     <b className="text-[13px] font-[650]">Preview · updates as you edit</b>
-                    <div className="flex gap-5 text-[12.5px] text-muted-foreground">
+                    <div className="flex gap-[22px] text-[12.5px] text-muted-foreground">
                         <span>
-                            <b className="block text-[20px] font-[650] text-foreground tabular-nums">{counts.data?.matched ?? '–'}</b>match now
+                            <b className="block text-[26px] leading-[1.1] font-[650] text-foreground tabular-nums">{counts.data?.matched ?? '–'}</b>match now
                         </span>
                         <span>
-                            <b className="block text-[20px] font-[650] text-foreground tabular-nums">{counts.data?.eligible_marketing ?? '–'}</b>can get
-                            marketing
+                            <b className="block text-[26px] leading-[1.1] font-[650] text-foreground tabular-nums">{counts.data?.eligible_marketing ?? '–'}</b>
+                            can get marketing
                         </span>
                     </div>
-                    {segment?.counts && counts.data && segment.counts.matched !== counts.data.matched && (
-                        <p className="text-[12.5px] text-ink-2">
-                            Saved now: {segment.counts.matched} · after saving: {counts.data.matched}
-                        </p>
+                    {segment?.counts && counts.data && (joining.length > 0 || leaving.length > 0 || segment.counts.matched !== counts.data.matched) && (
+                        <div className="flex flex-col gap-0.5 rounded-lg bg-background px-2.5 py-2 text-[12.5px] text-ink-2">
+                            <span>
+                                Saved now: {segment.counts.matched} · after saving: {counts.data.matched}
+                            </span>
+                            {joining.length > 0 && (
+                                <span className="text-good">
+                                    +{joining.length} join: {joining.map((c) => c.display_name).join(', ')}
+                                </span>
+                            )}
+                            {leaving.length > 0 && (
+                                <span className="text-bad">
+                                    −{leaving.length} leave: {leaving.map((c) => c.display_name).join(', ')}
+                                </span>
+                            )}
+                        </div>
                     )}
                     <div className="flex flex-col">
                         {preview.isLoading && <Skeleton className="h-24" />}
@@ -556,7 +618,7 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
                             <p className="text-[12.5px] text-muted-foreground">Nobody matches. Try removing a condition.</p>
                         )}
                         {first.map((c) => (
-                            <div key={c.id} className="flex items-center gap-2.5 border-b border-line-2 py-2 text-[13px] last:border-b-0">
+                            <div key={c.id} className="flex items-center gap-2.5 border-b border-line-2 py-1.5 text-[13px]">
                                 <RingAvatar
                                     name={c.display_name}
                                     expiresAt={c.chat?.window_expires_at ?? null}
@@ -567,7 +629,8 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
                                 <div className="min-w-0">
                                     <b className="block truncate font-semibold">{c.display_name}</b>
                                     <span className="block text-[12px] text-muted-foreground">
-                                        <DealStatus contact={c} />
+                                        {c.deal ? (c.deal.stage?.name ?? 'New') : c.last_won_at ? 'Returning customer' : 'No deal yet'} ·{' '}
+                                        {c.consent_state === 'opted_in' ? 'Opted in' : c.consent_state === 'opted_out' ? 'Opted out' : 'Unknown'}
                                     </span>
                                 </div>
                             </div>

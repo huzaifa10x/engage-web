@@ -151,6 +151,7 @@ export default function ContactFieldsPage() {
                 field={editing}
                 types={ORDER.filter((t) => info.data.meta.types.includes(t))}
                 groups={[...new Set(fields.map((f) => f.group).filter((g): g is string => !!g))]}
+                total={total}
                 onClose={() => setEditing(null)}
                 onSaved={refresh}
             />
@@ -162,12 +163,14 @@ function FieldPanel({
     field,
     types,
     groups,
+    total,
     onClose,
     onSaved,
 }: {
     field: ContactField | 'new' | null;
     types: ContactFieldType[];
     groups: string[];
+    total?: number;
     onClose: () => void;
     onSaved: () => void;
 }) {
@@ -178,6 +181,7 @@ function FieldPanel({
     const [type, setType] = useState<ContactFieldType>('text');
     const [options, setOptions] = useState('');
     const [group, setGroup] = useState('');
+    const [newGroup, setNewGroup] = useState(false);
     const [help, setHelp] = useState('');
     const [required, setRequired] = useState(false);
     const [inbox, setInbox] = useState(false);
@@ -188,7 +192,8 @@ function FieldPanel({
         setName(f?.label ?? '');
         setType(f?.type ?? 'text');
         setOptions((f?.options ?? []).join('\n'));
-        setGroup(f?.group ?? '');
+        setGroup(f?.group ?? groups[0] ?? '');
+        setNewGroup(false);
         setHelp(f?.help ?? '');
         setRequired(!!f?.required);
         setInbox(!!f?.show_in_inbox);
@@ -242,35 +247,43 @@ function FieldPanel({
 
     return (
         <Sheet open={field !== null} onOpenChange={(o) => !o && onClose()}>
-            <SheetContent className="sm:max-w-md">
-                <SheetHeader className="border-b px-5 pt-5 pb-3">
-                    <SheetTitle>{isNew ? 'Add field' : 'Edit field'}</SheetTitle>
-                    <SheetDescription>
-                        {isNew ? 'The type can’t change after saving, so stored values stay valid.' : `Type: ${label(type)} (fixed)`}
-                    </SheetDescription>
-                </SheetHeader>
-                <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-4 text-[13px]">
-                    <div className="grid gap-1.5">
-                        <Label htmlFor="f-name">Name</Label>
-                        <Input id="f-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+            <SheetContent className="sm:max-w-md" hideClose>
+                <SheetHeader className="flex-row items-start justify-between gap-3 border-b px-5 pt-5 pb-3">
+                    <div className="grid gap-0.5">
+                        <SheetTitle className="text-[16px]">{isNew ? 'New field' : 'Edit field'}</SheetTitle>
+                        <SheetDescription>
+                            {isNew ? 'Added to every contact record' : `${f?.contacts ?? 0}${total !== undefined ? ` of ${total}` : ''} contacts have a value`}
+                        </SheetDescription>
                     </div>
-                    {isNew && (
-                        <div className="grid gap-1.5">
-                            <Label>Type</Label>
-                            <Select value={type} onValueChange={(v) => setType(v as ContactFieldType)}>
-                                <SelectTrigger aria-label="Type">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {types.map((t) => (
-                                        <SelectItem key={t} value={t}>
-                                            {label(t)}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
+                    <Button size="sm" variant="outline" onClick={onClose}>
+                        Close
+                    </Button>
+                </SheetHeader>
+                <div className="grid flex-1 content-start gap-3 overflow-y-auto px-5 py-4 text-[13px]">
+                    <div className="grid gap-1.5">
+                        <Label htmlFor="f-name">Field name</Label>
+                        <Input id="f-name" autoFocus value={name} maxLength={60} placeholder="For example: Budget" onChange={(e) => setName(e.target.value)} />
+                    </div>
+                    <div className="grid gap-1.5">
+                        <Label>Type</Label>
+                        <Select value={type} onValueChange={(v) => setType(v as ContactFieldType)} disabled={!isNew}>
+                            <SelectTrigger aria-label="Type" className="disabled:bg-muted">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {(isNew ? types : [type]).map((t) => (
+                                    <SelectItem key={t} value={t}>
+                                        {label(t)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <p className="text-[12.5px] text-muted-foreground">
+                        {isNew
+                            ? 'Dropdown and Yes / No fields can be used in contact filters and segments.'
+                            : 'The type can’t change after a field is saved, so existing values stay valid.'}
+                    </p>
                     {choices && (
                         <div className="grid gap-1.5">
                             <Label htmlFor="f-options">Options, one per line</Label>
@@ -278,65 +291,76 @@ function FieldPanel({
                                 id="f-options"
                                 value={options}
                                 onChange={(e) => setOptions(e.target.value)}
-                                rows={5}
-                                className="rounded-md border bg-transparent px-3 py-2 text-[16px] sm:text-[13px]"
+                                rows={6}
+                                className="rounded-md border bg-transparent px-2 py-1.5 text-[16px] sm:text-[13.5px]"
                             />
-                            {!isNew && <span className="text-[12px] text-muted-foreground">Removing an option clears it from the contacts that have it.</span>}
+                            <span className="text-[12.5px] text-muted-foreground">Removing an option clears it from contacts that use it.</span>
                         </div>
                     )}
                     <div className="grid gap-1.5">
-                        <Label htmlFor="f-group">Group</Label>
-                        <Input
-                            id="f-group"
-                            value={group}
-                            maxLength={60}
-                            list="field-groups"
-                            onChange={(e) => setGroup(e.target.value)}
-                            placeholder="e.g. Rental details"
-                        />
-                        <datalist id="field-groups">
-                            {groups.map((g) => (
-                                <option key={g} value={g} />
-                            ))}
-                        </datalist>
+                        <Label>Group</Label>
+                        <Select
+                            value={newGroup ? '__new' : group}
+                            onValueChange={(v) => {
+                                setNewGroup(v === '__new');
+                                setGroup(v === '__new' ? '' : v);
+                            }}
+                        >
+                            <SelectTrigger aria-label="Group">
+                                <SelectValue placeholder="Choose a group" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {groups.map((g) => (
+                                    <SelectItem key={g} value={g}>
+                                        {g}
+                                    </SelectItem>
+                                ))}
+                                <SelectItem value="__new">New group…</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        {newGroup && (
+                            <Input
+                                value={group}
+                                maxLength={60}
+                                autoFocus
+                                aria-label="New group name"
+                                onChange={(e) => setGroup(e.target.value)}
+                                placeholder="Group name, for example Preferences"
+                            />
+                        )}
                     </div>
                     <div className="grid gap-1.5">
-                        <Label htmlFor="f-help">Help text</Label>
+                        <Label htmlFor="f-help">Help text (optional)</Label>
                         <Input
                             id="f-help"
                             value={help}
                             maxLength={200}
                             onChange={(e) => setHelp(e.target.value)}
-                            placeholder="Shown on hover on the contact record"
+                            placeholder="Shown to agents when they hover the field"
                         />
                     </div>
-                    <label className="flex items-center justify-between gap-3">
-                        <span>
-                            <b className="block font-semibold">Required</b>
-                            <span className="text-muted-foreground">An empty value shows as Missing. It never blocks saving.</span>
-                        </span>
-                        <Switch checked={required} onCheckedChange={setRequired} />
+                    <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} className="size-4 accent-foreground" />
+                        Required: mark contacts where it’s empty as Missing
                     </label>
-                    <label className="flex items-center justify-between gap-3">
-                        <span>
-                            <b className="block font-semibold">Show in Inbox</b>
-                            <span className="text-muted-foreground">In the chat panel, in field order: the first 6, then Show more.</span>
-                        </span>
-                        <Switch checked={inbox} onCheckedChange={setInbox} />
+                    <label className="flex items-center gap-2">
+                        <input type="checkbox" checked={inbox} onChange={(e) => setInbox(e.target.checked)} className="size-4 accent-foreground" />
+                        Show in Inbox
                     </label>
-                </div>
-                <div className="flex gap-2 border-t px-5 py-3">
-                    {!isNew && (
-                        <Button variant="ghost" className="mr-auto text-bad" onClick={() => void remove()}>
-                            Delete
+                    <div className="mt-1 flex gap-2">
+                        {!isNew && (
+                            <Button variant="outline" size="sm" className="text-bad" onClick={() => void remove()}>
+                                Delete field
+                            </Button>
+                        )}
+                        <span className="flex-1" />
+                        <Button variant="outline" size="sm" onClick={onClose}>
+                            Cancel
                         </Button>
-                    )}
-                    <Button variant="outline" className={isNew ? 'ml-auto' : ''} onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button onClick={() => void save()} disabled={busy || !name.trim()}>
-                        {busy ? 'Saving…' : 'Save'}
-                    </Button>
+                        <Button size="sm" onClick={() => void save()} disabled={busy || !name.trim() || (newGroup && !group.trim())}>
+                            {busy ? 'Saving…' : isNew ? 'Add field' : 'Save'}
+                        </Button>
+                    </div>
                 </div>
             </SheetContent>
         </Sheet>

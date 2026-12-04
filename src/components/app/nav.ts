@@ -1,10 +1,5 @@
 import {
     BanknoteIcon,
-    BuildingIcon,
-    DatabaseIcon,
-    LockIcon,
-    MailIcon,
-    RefreshCwIcon,
     BarChart3Icon,
     BellRingIcon,
     BotIcon,
@@ -145,17 +140,13 @@ export const CRM_NAV: NavItem[] = [
     { label: 'Segments', icon: UsersRoundIcon, href: '/segments', permission: P.ContactsView, desktopOnly: true },
 ];
 
-/** The stage and field editors, shown under Contacts & CRM for the people who may change them. */
-export const CRM_SETTINGS_NAV: NavItem[] = [
-    { label: 'Manage stages', icon: KanbanSquareIcon, href: '/settings/pipeline', permission: P.SettingsManage },
-    { label: 'Manage fields', icon: ListIcon, href: '/settings/fields', permission: P.SettingsManage },
-];
-
 /**
  * Settings: the section's own menu (prototype), in groups. The pages that already worked keep their
  * addresses and were only moved here; Plan and billing lives here too.
  */
 export const SETTINGS_NAV: NavSection[] = [
+    // Exactly the prototype's and handoff's column (X): Inbox, Contacts & CRM, Workspace. The workspace details,
+    // Data, Email notifications and Security are in the account menu (top right); HubSpot sync is in Integrations.
     {
         title: 'Inbox',
         items: [
@@ -169,27 +160,15 @@ export const SETTINGS_NAV: NavSection[] = [
         items: [
             { label: 'Pipeline stages', icon: KanbanSquareIcon, href: '/settings/pipeline', permission: P.SettingsManage, desktopOnly: true },
             { label: 'Contact fields', icon: ListIcon, href: '/settings/fields', permission: P.SettingsManage, desktopOnly: true },
-            { label: 'Contacts to review', icon: UsersRoundIcon, href: '/settings/duplicates', permission: P.SettingsManage, desktopOnly: true },
-            { label: 'CRM sync', icon: RefreshCwIcon, href: '/settings/crm-sync', permission: P.SettingsManage, desktopOnly: true },
         ],
     },
     {
         title: 'Workspace',
         items: [
-            { label: 'General', icon: SettingsIcon, href: '/settings?tab=workspace', permission: P.SettingsView, desktopOnly: true },
-            { label: 'Company', icon: BuildingIcon, href: '/settings?tab=company', permission: P.SettingsView, desktopOnly: true },
             { label: 'Team and roles', icon: UsersIcon, href: '/team', permission: P.TeamView },
             { label: 'Plan and billing', icon: CreditCardIcon, href: '/billing', permission: P.BillingView },
-            { label: 'Data', icon: DatabaseIcon, href: '/settings?tab=data', ownerOnly: true, desktopOnly: true },
             // The phone keeps one Settings page with its tabs.
             { label: 'General', icon: SettingsIcon, href: '/settings', phoneOnly: true },
-        ],
-    },
-    {
-        title: 'Your account',
-        items: [
-            { label: 'Email notifications', icon: MailIcon, href: '/settings?tab=notifications', desktopOnly: true },
-            { label: 'Security', icon: LockIcon, href: '/settings?tab=security', desktopOnly: true },
         ],
     },
 ];

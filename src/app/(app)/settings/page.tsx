@@ -378,13 +378,12 @@ type Tab = 'workspace' | 'company' | 'inbox' | 'data' | 'notifications' | 'secur
 const TABS: [Tab, string][] = [
     ['workspace', 'Workspace'],
     ['company', 'Company'],
-    ['inbox', 'Inbox'],
+    ['inbox', 'Saved replies'],
     ['data', 'Data'],
     ['notifications', 'Email notifications'],
     ['security', 'Security'],
 ];
 
-const TITLES: Partial<Record<Tab, string>> = { workspace: 'General', inbox: 'Saved replies', notifications: 'Email notifications' };
 const DESCRIPTIONS: Record<Tab, string> = {
     workspace: 'Your workspace name, time zone, date format and language.',
     company: 'Your company details, used on invoices and in messages.',
@@ -433,12 +432,9 @@ export default function SettingsPage() {
 
     return (
         <>
-            <PageHeader
-                title={phone ? 'Settings' : (TITLES[tab] ?? TABS.find(([t]) => t === tab)?.[1] ?? 'Settings')}
-                description={phone ? undefined : DESCRIPTIONS[tab]}
-            />
-            {/* The phone keeps its tabs; a computer has the Settings menu beside the page. */}
-            <Tabs value={tab} onValueChange={(v) => open(v as Tab)} className="lg:hidden">
+            <PageHeader title="Settings" description={phone ? undefined : DESCRIPTIONS[tab]} />
+            {/* Reached from the account menu: the Settings column lists only the prototype's pages, so these keep their tabs. */}
+            <Tabs value={tab} onValueChange={(v) => open(v as Tab)}>
                 <TabsList className="mb-4 flex-wrap">
                     {tabs.map(([t, label]) => (
                         <TabsTrigger key={t} value={t}>
@@ -464,6 +460,7 @@ export default function SettingsPage() {
             ) : tab === 'data' ? (
                 <div className="grid gap-4">
                     <DataExportsCard />
+                    <ContactsToReviewCard />
                     <RetentionCard canManage={can(P.ComplianceManage)} />
                     <ContactErasureCard />
                     <WorkspaceDeletionCard workspaceName={tenant.data.name} />
@@ -475,5 +472,22 @@ export default function SettingsPage() {
                 </div>
             )}
         </>
+    );
+}
+
+/** Settings › Data: contacts the phone clean-up couldn't merge by itself wait for an Owner here (handoff VIII.2). */
+function ContactsToReviewCard() {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Contacts to review</CardTitle>
+                <CardDescription>Numbers that couldn’t be converted to international format, and contacts that look like the same person.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Button asChild variant="outline">
+                    <Link href="/settings/duplicates">Open the list</Link>
+                </Button>
+            </CardContent>
+        </Card>
     );
 }

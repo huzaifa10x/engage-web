@@ -11,7 +11,6 @@ import { describe, type TimelineEntry } from '@/components/contacts/contact-time
 import { useDeals } from '@/components/contacts/contact-record';
 import { useTeamOwners } from '@/components/contacts/crm-fields';
 import { CloseEnquiryDialog } from '@/components/contacts/enquiry-card';
-import { RecordConsentDialog } from '@/components/contacts/record-consent-dialog';
 import { useNow } from '@/components/inbox/conversation-list';
 import { DealDrawer } from '@/components/inbox/deal-drawer';
 import { NewDealDialog, StepDialog } from '@/components/inbox/inbox-dialogs';
@@ -95,7 +94,6 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
     const [step, setStep] = useState<NextStep | null | undefined>(undefined);
     const [drawer, setDrawer] = useState<Enquiry | null>(null);
     const [closing, setClosing] = useState<{ deal: Enquiry; stage: CrmStage } | null>(null);
-    const [consent, setConsent] = useState<'opted_in' | 'opted_out' | null>(null);
     const [tagging, setTagging] = useState(false);
     const [tag, setTag] = useState('');
     const canEdit = can(P.ContactsUpdate);
@@ -144,7 +142,12 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
     // Field groups as Settings › Contact fields orders them; fields without a group under "More details".
     const sorted = [...fields].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     const groups = [...new Set(sorted.map((f) => f.group || 'More details'))];
-    const number = c.consents?.[0]?.name ?? c.consents?.[0]?.number ?? c.synced_from?.verified_name ?? null;
+    const shownConsents = (c.consents ?? []).filter((n) => n.chats || n.state !== 'unknown');
+    const consentCards = shownConsents.length
+        ? shownConsents
+        : [{ phone_number_id: 'all', number: null, name: null, state: c.consent_state, source: null, changed_at: null }];
+    const number =
+        shownConsents[0]?.name ?? shownConsents[0]?.number ?? c.consents?.[0]?.name ?? c.consents?.[0]?.number ?? c.synced_from?.verified_name ?? null;
 
     return (
         <Screen>
@@ -336,13 +339,15 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
                             </Kv>
                             <Kv k="Phone">{c.phone ? fmtPhone(c.phone) : '—'}</Kv>
                             {number && <Kv k="WhatsApp number">{number}</Kv>}
-                            <Kv k="Email">
-                                {canEdit ? (
-                                    <InlineEdit label="Email" type="email" value={c.email ?? ''} onSave={(v) => void save({ email: v || null })} />
-                                ) : (
-                                    c.email || '—'
-                                )}
-                            </Kv>
+                            {c.email && (
+                                <Kv k="Email">
+                                    {canEdit ? (
+                                        <InlineEdit label="Email" type="email" value={c.email} onSave={(v) => void save({ email: v || null })} />
+                                    ) : (
+                                        c.email
+                                    )}
+                                </Kv>
+                            )}
                             <Kv k="Source">{contactSource(c.source, c.source_detail)}</Kv>
                         </div>
                     </Box>
@@ -383,50 +388,45 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
                         </Box>
                     ))}
 
-                    <Box title="Business">
-                        <div>
-                            <Kv k="Company">
-                                {canEdit ? (
-                                    <InlineEdit label="Company" value={c.company ?? ''} onSave={(v) => void save({ company: v || null })} />
-                                ) : (
-                                    c.company || '—'
-                                )}
-                            </Kv>
-                            <Kv k="Job title">
-                                {canEdit ? (
-                                    <InlineEdit label="Job title" value={c.job_title ?? ''} onSave={(v) => void save({ job_title: v || null })} />
-                                ) : (
-                                    c.job_title || '—'
-                                )}
-                            </Kv>
-                        </div>
-                    </Box>
-
-                    <Box title="Marketing consent" action={<ConsentTag state={c.consent_state} />}>
-                        {(c.consents ?? []).length > 1 &&
-                            (c.consents ?? []).map((n) => (
-                                <Kv key={n.phone_number_id} k={n.name ?? n.number ?? 'WhatsApp number'}>
-                                    <ConsentTag state={n.state} />
+                    {/* Company and job title from imports or sync: shown only when set and no field group is already called Business. */}
+                    {!groups.includes('Business') && (c.company || c.job_title) && (
+                        <Box title="Business">
+                            <div>
+                                <Kv k="Company">
+                                    {canEdit ? (
+                                        <InlineEdit label="Company" value={c.company ?? ''} onSave={(v) => void save({ company: v || null })} />
+                                    ) : (
+                                        c.company || '—'
+                                    )}
                                 </Kv>
-                            ))}
-                        {(c.consents ?? []).find((n) => n.source)?.source && (
+                                <Kv k="Job title">
+                                    {canEdit ? (
+                                        <InlineEdit label="Job title" value={c.job_title ?? ''} onSave={(v) => void save({ job_title: v || null })} />
+                                    ) : (
+                                        c.job_title || '—'
+                                    )}
+                                </Kv>
+                            </div>
+                        </Box>
+                    )}
+
+                    {/* Consent belongs to a WhatsApp number (handoff VI.3): one card per number the contact chats with, named when there are several. */}
+                    {consentCards.map((n) => (
+                        <Box
+                            key={n.phone_number_id}
+                            title={`Marketing consent${(c.consents ?? []).length > 1 && (n.name || n.number) ? ` · ${n.name ?? n.number}` : ''}`}
+                            action={<ConsentTag state={n.state} />}
+                        >
+                            {n.source && (
+                                <p className="text-[12.5px] text-muted-foreground">
+                                    <b>Source:</b> {n.source}
+                                </p>
+                            )}
                             <p className="text-[12.5px] text-muted-foreground">
-                                <b>Source:</b> {(c.consents ?? []).find((n) => n.source)?.source}
+                                Changes only when the customer taps the opt-in button or replies STOP. Imported consent is labelled with where it came from.
                             </p>
-                        )}
-                        {c.marketing_opted_out && (
-                            <p className="rounded-lg bg-warn-bg px-2.5 py-2 text-[12.5px] text-ink-2">Stopped marketing messages on WhatsApp.</p>
-                        )}
-                        <p className="text-[12.5px] text-muted-foreground">
-                            Changes only when the customer taps the opt-in button or replies STOP. Imported consent is labelled with where it came from.
-                        </p>
-                        {canEdit && (
-                            <span className="flex flex-wrap gap-3 text-[12.5px]">
-                                {c.consent_state !== 'opted_in' && <Lnk onClick={() => setConsent('opted_in')}>Consent given elsewhere…</Lnk>}
-                                {c.consent_state !== 'opted_out' && <Lnk onClick={() => setConsent('opted_out')}>Record opt-out</Lnk>}
-                            </span>
-                        )}
-                    </Box>
+                        </Box>
+                    ))}
 
                     <Box title="Tags" action={canEdit && <Lnk onClick={() => setTagging(true)}>+ Add</Lnk>}>
                         <div className="flex flex-wrap gap-1.5">
@@ -506,7 +506,6 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
                     }}
                 />
             )}
-            {consent && <RecordConsentDialog contact={c} open onOpenChange={(o) => !o && setConsent(null)} initialState={consent} />}
         </Screen>
     );
 }

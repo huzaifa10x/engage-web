@@ -1,7 +1,19 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftIcon, BookOpenIcon, ExternalLinkIcon, PlugIcon, SendIcon, ShoppingBagIcon, StoreIcon, Trash2Icon, WorkflowIcon, ZapIcon } from 'lucide-react';
+import {
+    ArrowLeftIcon,
+    BookOpenIcon,
+    ExternalLinkIcon,
+    PlugIcon,
+    RefreshCwIcon,
+    SendIcon,
+    ShoppingBagIcon,
+    StoreIcon,
+    Trash2Icon,
+    WorkflowIcon,
+    ZapIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
@@ -1056,8 +1068,17 @@ export default function IntegrationsPage() {
                 ))}
             </div>
 
-            <h2 className="mb-3 text-[15px] font-semibold">Automation platforms</h2>
+            <h2 className="mb-3 text-[15px] font-semibold">CRM and automation</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <CatalogCard
+                    icon={<RefreshCwIcon />}
+                    title="HubSpot"
+                    blurb="Keep contacts and deals in step with HubSpot, and choose which fields travel each way."
+                >
+                    <Button asChild variant="outline">
+                        <Link href="/settings/crm-sync">Open CRM sync</Link>
+                    </Button>
+                </CatalogCard>
                 <CatalogCard icon={<ZapIcon />} title="Zapier" blurb="Link WhatsApp to 7,000+ apps: Google Sheets, HubSpot, Calendly, Typeform and more.">
                     <Button variant="outline" onClick={() => setPlatform('Zapier')}>
                         How to connect

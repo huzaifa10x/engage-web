@@ -1114,6 +1114,8 @@ export type NumberConsent = {
     state: ConsentState;
     source: string | null;
     changed_at: string | null;
+    /** The contact has a chat on this number. */
+    chats?: boolean;
 };
 
 /** What the plan allows: `limit` null = unlimited (`fair_use` is then the ceiling, if any); `advanced` = extra types and rules. */
@@ -1142,6 +1144,8 @@ export type Segment = {
     updated_at: string | null;
     created_at?: string | null;
     created_by?: string | null;
+    /** Who made the latest change (from the settings log). */
+    edited_by?: string | null;
     last_used_at?: string | null;
     scheduled_at?: string | null;
     counts?: SegmentCounts;
@@ -1563,7 +1567,8 @@ export type FollowUps = {
 
 // ── Inbox tools ──────────────────────────────────────────────────────────────────────────
 
-export type CannedResponse = { id: string; shortcut: string; body: string };
+/** `generated`: /hours, made from Business hours (read-only here). */
+export type CannedResponse = { id: string; shortcut: string; body: string; generated?: boolean };
 
 export type ConversationNote = { id: string; body: string; author: string; by_bot?: boolean; mine: boolean; mentions: string[]; created_at: string | null };
 

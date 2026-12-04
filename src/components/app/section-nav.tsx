@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { useContactFunnel, useEnquiryBoard, useSegments } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { CRM_NAV, CRM_SETTINGS_NAV, isVisible, type NavItem, type NavSection, roleAllows, type Section, SETTINGS_NAV } from './nav';
+import { CRM_NAV, isVisible, type NavItem, type NavSection, roleAllows, type Section, SETTINGS_NAV } from './nav';
 import { navMatcher } from './nav-match';
 import { useSession } from './session';
 
@@ -87,12 +87,11 @@ function CrmMenu() {
     const segments = useSegments();
     const followUps = useQuery({
         queryKey: ['next-steps', 'counts'],
-        queryFn: () => api<{ meta: { counts: Counts } }>('next-steps', { query: { bucket: 'overdue', who: 'mine' } }).then((r) => r.meta.counts),
+        queryFn: () => api<{ meta: { counts: Counts } }>('next-steps', { query: { bucket: 'overdue', who: 'everyone' } }).then((r) => r.meta.counts),
         refetchInterval: 60_000,
     });
     const items = CRM_NAV.filter(allowed);
-    const settings = CRM_SETTINGS_NAV.filter(allowed);
-    const match = useMatch([...items, ...settings].map((i) => i.href!));
+    const match = useMatch(items.map((i) => i.href!));
     const fu = followUps.data;
     const count: Record<string, number | null> = {
         '/contacts': funnel.data?.all ?? null,
@@ -107,14 +106,6 @@ function CrmMenu() {
             {items.map((i) => (
                 <Item key={i.href} item={i} on={match(i.href)} count={count[i.href!]} red={i.href === '/next-steps' ? fu?.overdue : 0} />
             ))}
-            {settings.length > 0 && (
-                <>
-                    <Eyebrow>Settings</Eyebrow>
-                    {settings.map((i) => (
-                        <Item key={i.href} item={i} on={false} />
-                    ))}
-                </>
-            )}
         </>
     );
 }

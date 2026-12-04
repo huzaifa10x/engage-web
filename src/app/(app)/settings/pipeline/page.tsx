@@ -190,7 +190,13 @@ export default function PipelineStagesPage() {
                                     className={inlineInput}
                                 />
                                 <span className="min-w-16 text-right text-[12.5px] text-muted-foreground">{plural(count(s))}</span>
-                                <Button size="sm" variant="outline" onClick={() => remove(s)} aria-label={`Delete ${s.name}`}>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-2 text-[12.5px]"
+                                    onClick={() => remove(s)}
+                                    aria-label={`Delete ${s.name}`}
+                                >
                                     Delete
                                 </Button>
                             </div>
@@ -261,7 +267,10 @@ export default function PipelineStagesPage() {
                 <WarnBox>Some deals are in stages that won’t exist after saving. Discard and delete the stage again to choose where they go.</WarnBox>
             )}
 
-            <SetCard title="Lost reasons" note={`Agents must pick one when a deal moves to ${d.lost}. Renaming a reason updates the deals that use it.`}>
+            <SetCard
+                title="Lost reasons"
+                note={`Agents must pick one when a deal moves to ${d.lost}. The pipeline’s lost summary and the segment condition “Lost a deal because” use this list.`}
+            >
                 <div className="flex flex-col gap-1.5">
                     {d.reasons.map((r, i) => (
                         <div key={r.key} className={rowCls} {...dropTarget(i, moveReasons)}>
@@ -279,6 +288,7 @@ export default function PipelineStagesPage() {
                             <Button
                                 size="sm"
                                 variant="outline"
+                                className="h-6 px-2 text-[12.5px]"
                                 aria-label={`Delete ${r.name}`}
                                 onClick={() => edit((x) => ({ ...x, reasons: x.reasons.filter((y) => y.key !== r.key) }))}
                             >
@@ -286,6 +296,17 @@ export default function PipelineStagesPage() {
                             </Button>
                         </div>
                     ))}
+                    {/* Other is fixed at the end: switch it off, never move or delete it. */}
+                    <div className={cn(rowCls, 'bg-muted/50 py-2')}>
+                        <Lock />
+                        <span className="min-w-0 flex-1 px-2 text-[14px] font-medium">
+                            Other <span className="font-normal text-muted-foreground">· the agent types a reason</span>
+                        </span>
+                        <span className="min-w-16 text-right text-[12.5px] text-muted-foreground">
+                            {plural(pipeline.data.typed_reasons.reduce((n, t) => n + t.deals, 0))}
+                        </span>
+                        <Switch checked={d.other} onCheckedChange={(v) => edit((x) => ({ ...x, other: v }))} aria-label="Allow Other" />
+                    </div>
                 </div>
                 {removedReasons
                     .filter((r) => r.deals > 0)
@@ -322,9 +343,6 @@ export default function PipelineStagesPage() {
                     >
                         + Add reason
                     </Button>
-                    <label className="flex items-center gap-2 text-[13px]">
-                        <Switch checked={d.other} onCheckedChange={(v) => edit((x) => ({ ...x, other: v }))} /> Allow “Other” (the agent types a reason)
-                    </label>
                 </div>
                 {pipeline.data.typed_reasons.length > 0 && (
                     <div className="mt-1 flex flex-col gap-1 border-t pt-3 text-[13px]">

@@ -356,9 +356,10 @@ export const useContactCounts = (filters: ContactFilters) =>
         queryFn: () => api<Data<ContactCounts>>('contacts/count', { query: { ...filters } }).then((r) => r.data),
     });
 
-export const useContacts = (filters: ContactFilters) =>
+export const useContacts = (filters: ContactFilters, enabled = true) =>
     useInfiniteQuery({
         queryKey: keys.contacts(filters),
+        enabled,
         queryFn: ({ pageParam }) => api<CursorPage<Contact>>('contacts', { query: { ...filters, cursor: pageParam, per_page: 50 } }),
         initialPageParam: null as string | null,
         getNextPageParam: (last) => last.meta.next_cursor ?? null,

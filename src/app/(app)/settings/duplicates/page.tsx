@@ -17,7 +17,7 @@ type ContactCard = { id: string; name: string | null; phone: string | null; emai
 type Review = { id: string; reason: 'invalid_number' | 'possible_duplicate'; detail: string | null; contact: ContactCard; other: ContactCard | null };
 
 /**
- * Settings › Contacts & CRM › Contacts to review (handoff VI.1, VIII.2). The phone clean-up merges
+ * Contacts to review, opened from Settings › Data (handoff VI.1, VIII.2). The phone clean-up merges
  * exact duplicates by itself; what it couldn't be sure of waits here: a number that can't be
  * converted to international format, or two contacts that look like the same person.
  */

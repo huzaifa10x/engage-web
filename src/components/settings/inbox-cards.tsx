@@ -2,6 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -204,11 +205,11 @@ export function CannedResponsesCard({ canManage, limit }: { canManage: boolean; 
                     <CardTitle>Canned responses</CardTitle>
                     <CardDescription>
                         Saved replies for common questions. In the inbox, press the lightning button next to the message box to insert one.
-                        {limit !== null && ` ${list.length} of ${limit} used.`}
+                        {limit !== null && ` ${list.filter((r) => !r.generated).length} of ${limit} used.`}
                     </CardDescription>
                 </div>
                 {canManage && (
-                    <Button variant="outline" onClick={() => open('new')} disabled={limit !== null && list.length >= limit}>
+                    <Button variant="outline" onClick={() => open('new')} disabled={limit !== null && list.filter((r) => !r.generated).length >= limit}>
                         <PlusIcon /> Add
                     </Button>
                 )}
@@ -222,7 +223,12 @@ export function CannedResponsesCard({ canManage, limit }: { canManage: boolean; 
                             <p className="font-mono text-[12.5px] font-semibold text-brand-600">/{r.shortcut}</p>
                             <p className="line-clamp-2 text-[13px] text-muted-foreground">{r.body}</p>
                         </div>
-                        {canManage && (
+                        {r.generated && (
+                            <Link href="/settings/hours" className="text-[12.5px] whitespace-nowrap text-info hover:underline">
+                                From Business hours
+                            </Link>
+                        )}
+                        {canManage && !r.generated && (
                             <>
                                 <Button variant="ghost" size="icon-sm" aria-label={`Edit ${r.shortcut}`} onClick={() => open(r)}>
                                     <PencilIcon />
