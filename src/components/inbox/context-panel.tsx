@@ -45,6 +45,7 @@ import {
 } from '@/lib/queries';
 import type { Conversation, ConversationEvent, CrmStage, Enquiry, NextStep } from '@/lib/types';
 import { noteCrmUse } from '@/lib/presence';
+import { SummaryPanel } from './summary-panel';
 import { cn } from '@/lib/utils';
 import { HANDLE, useSwipeToClose } from '@/components/ui/swipe-to-close';
 
@@ -109,13 +110,27 @@ function Section({ title, badge, open = false, children }: { title: string; badg
  * marketing consent, resolution history and activity. Hidden with the panel button; on narrow screens it
  * opens over the chat.
  */
-export function ContextPanel({ conversation: c, open, onClose, now }: { conversation: Conversation; open: boolean; onClose: () => void; now: number }) {
+export function ContextPanel({
+    conversation: c,
+    open,
+    onClose,
+    now,
+    onWriteNote,
+}: {
+    conversation: Conversation;
+    open: boolean;
+    onClose: () => void;
+    now: number;
+    /** Switches the reply box to an internal note (the panel's Notes tab). */
+    onWriteNote?: () => void;
+}) {
     const [sheet, setSheet] = useState<HTMLElement | null>(null);
     useSwipeToClose(sheet, onClose);
     const [width, setWidth] = useStored<number>('engage.inbox.panel-width', 304);
     // One copy of the panel: beside the chat on wide screens, over it on narrow ones.
     const wide = useMediaQuery('(min-width: 1280px)');
     const body = <PanelBody c={c} now={now} onClose={onClose} />;
+    const assignees = useAssignees(c.id, open && wide);
 
     return (
         <>
@@ -137,7 +152,7 @@ export function ContextPanel({ conversation: c, open, onClose, now }: { conversa
                     style={{ '--panel-width': `${width}px` } as React.CSSProperties}
                     aria-label="Customer context"
                 >
-                    {body}
+                    <SummaryPanel c={c} now={now} owners={(assignees.data ?? []).filter((a) => a.can_access)} onWriteNote={onWriteNote} />
                 </aside>
             )}
             {open && !wide && (
@@ -1004,7 +1019,7 @@ const ROLE_LABEL = { agent: 'Assigned agent', manager: 'Managers', owner: 'Owner
 const CHANNEL_LABEL = { app: 'in-app', email: 'email', whatsapp: 'WhatsApp' } as const;
 
 /** The reply promise's alert log for this chat: who was told at 30, 45 and 60 minutes, and how. */
-function WaitAlertsSection({ conversationId, now }: { conversationId: string; now: number }) {
+export function WaitAlertsSection({ conversationId, now }: { conversationId: string; now: number }) {
     const alerts = useWaitAlerts(conversationId);
     const rows = alerts.data ?? [];
 

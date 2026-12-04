@@ -328,7 +328,7 @@ export function MessageBubble({
             <div
                 className={cn(
                     'relative max-w-[min(34rem,80%)] rounded-lg px-2.5 pt-1.5 pb-1 shadow-[0_1px_0.5px_rgba(11,20,26,.13)]',
-                    outbound ? 'bg-[#d9fdd3] text-[#111b21]' : 'bg-white text-[#111b21]',
+                    outbound ? 'bg-[#d9fdd3] text-[#111b21] md:bg-[#ddf3b8]' : 'bg-white text-[#111b21] md:ring-1 md:ring-[#e3e6dd]',
                     !grouped && (outbound ? 'rounded-tr-none' : 'rounded-tl-none'),
                     message.origin === 'automation' && (message.automation === 'away' ? 'bg-[#eef0ec] text-muted-foreground' : 'bg-[#e7f3ff]'),
                     message.origin === 'app_echo' && 'bg-[#e8f5e0]',

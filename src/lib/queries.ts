@@ -262,6 +262,8 @@ export type ConversationFilters = {
     window?: 'open' | 'closed' | 'closing' | 'closing_2h';
     followup?: boolean;
     tag?: string;
+    /** An open deal in this stage, or "none" = no open deal (desktop Filters). */
+    stage?: string;
     sort?: 'priority' | 'newest' | 'waiting';
 };
 

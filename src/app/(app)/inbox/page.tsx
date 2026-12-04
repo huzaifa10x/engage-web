@@ -138,15 +138,21 @@ function Inbox() {
                         <ActivityIcon />
                     </Button>
                     {can(P.InboxReply) && (
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() => setComposeOpen(true)}
-                            aria-label="Start a new conversation"
-                            title="Start a new conversation"
-                        >
-                            <PlusIcon />
-                        </Button>
+                        <>
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="lg:hidden"
+                                onClick={() => setComposeOpen(true)}
+                                aria-label="Start a new conversation"
+                                title="Start a new conversation"
+                            >
+                                <PlusIcon />
+                            </Button>
+                            <Button variant="outline" size="sm" className="hidden lg:inline-flex" onClick={() => setComposeOpen(true)}>
+                                + New chat
+                            </Button>
+                        </>
                     )}
                 </div>
                 {syncing?.sync && (

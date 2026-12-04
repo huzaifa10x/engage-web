@@ -139,6 +139,12 @@ function usePresence(tenantId: string, conversationId: string, meId: string): Vi
     return viewers;
 }
 
+const Sep = () => (
+    <span aria-hidden className="text-line-2">
+        |
+    </span>
+);
+
 function DayLabel({ at, now }: { at: string; now: number }) {
     return (
         <div className="my-3 flex justify-center">
@@ -699,7 +705,7 @@ export function Thread({
     return (
         <div className="flex min-h-0 min-w-0 flex-1">
             <div
-                className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[#efeae2]"
+                className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[#efeae2] md:bg-[#f6f7f3]"
                 onDragEnter={(e) => {
                     if (!hasFiles(e)) return;
                     e.preventDefault();
@@ -760,7 +766,7 @@ export function Thread({
                             </b>
                             <small className="block truncate text-[12px] text-muted-foreground max-md:hidden">
                                 {contact?.phone ? fmtPhone(contact.phone) : contact?.username ? `@${contact.username}` : 'Number hidden'} · WhatsApp
-                                {contact?.company ? ` · ${contact.company}` : ''}
+                                {c.phone_number ? ` · ${c.phone_number.verified_name ?? c.phone_number.display_phone_number}` : ''}
                             </small>
                             <small className="block truncate text-[12px] text-muted-foreground md:hidden">
                                 {owner ? `Assigned to ${owner.split(' ')[0]}` : 'Unassigned'} · tap for details
@@ -774,11 +780,14 @@ export function Thread({
                             </Button>
                         )}
                         <div className="flex shrink-0 items-center gap-1.5">
+                            {can(P.InboxAssign) && <span className="text-[12.5px] text-muted-foreground max-lg:hidden">Assigned to</span>}
                             {can(P.InboxAssign) && (
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" size="sm" className="hidden sm:inline-flex">
-                                            <OwnerAvatar name={owner} className="size-5 text-[9px]" /> {owner ? owner.split(' ')[0] : 'Assign'}
+                                        <Button variant="outline" size="sm" className="hidden min-w-28 justify-between sm:inline-flex" aria-label="Assigned to">
+                                            <span className="flex items-center gap-1.5 truncate">
+                                                <OwnerAvatar name={owner} className="size-5 text-[9px] lg:hidden" /> {owner ?? 'Unassigned'}
+                                            </span>
                                             <ChevronDownIcon className="-mr-0.5 opacity-60" />
                                         </Button>
                                     </DropdownMenuTrigger>
@@ -812,7 +821,7 @@ export function Thread({
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <Button variant="outline" size="sm" className="hidden sm:inline-flex" disabled={c.status === 'closed'}>
-                                                <MoonIcon /> Snooze
+                                                Snooze <ChevronDownIcon className="-mr-0.5 opacity-60" />
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end" className="w-60">
@@ -961,26 +970,54 @@ export function Thread({
                         </div>
                     </div>
                     <MobileWaitBar conversation={c} fetchedAt={conversation.dataUpdatedAt} now={now} name={name} numberGone={numberGone} />
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-4 pb-2.5 text-[12px] max-md:hidden">
-                        {numberGone ? <Chip tone="bad">Number disconnected</Chip> : <WindowChip conversation={c} now={now} big />}
-                        <Chip tone={state === 'needs_reply' ? 'bad' : state === 'waiting' ? 'info' : 'grey'}>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 pb-2.5 text-[12.5px] text-ink-2 max-md:hidden">
+                        {numberGone ? (
+                            <Chip tone="bad">Number disconnected</Chip>
+                        ) : (
+                            <span className="inline-flex items-center gap-1.5">
+                                <span
+                                    aria-hidden
+                                    className={cn(
+                                        'size-2 rounded-full',
+                                        tier === 'closed' || tier === 'none'
+                                            ? 'bg-faint'
+                                            : tier === 'critical'
+                                              ? 'bg-bad'
+                                              : tier === 'soon'
+                                                ? 'bg-warn'
+                                                : 'bg-good',
+                                    )}
+                                />
+                                {tier === 'none'
+                                    ? 'No message from the customer yet'
+                                    : tier === 'closed'
+                                      ? `Window closed${c.window.expires_at ? ` ${dur(now - new Date(c.window.expires_at).getTime())} ago` : ''} · templates only`
+                                      : `Window open · ${dur(windowLeft(c.window.expires_at, now), true)} left`}
+                            </span>
+                        )}
+                        <Sep />
+                        <Chip tone={state === 'needs_reply' ? 'bad' : state === 'waiting' ? 'grey' : state === 'snoozed' ? 'info' : 'good'}>
                             {REPLY_LABEL[state]}
-                            {state === 'needs_reply' && c.needs_reply_since && !c.promise
-                                ? ` · ${dur(now - new Date(c.needs_reply_since).getTime(), true)}`
-                                : ''}
+                            {state === 'needs_reply' && c.needs_reply_since ? ` · ${dur(now - new Date(c.needs_reply_since).getTime())}` : ''}
+                            {state === 'waiting' && c.last_message_at ? ` · ${dur(now - new Date(c.last_message_at).getTime())}` : ''}
                             {state === 'snoozed' && c.snoozed_until ? ` until ${fmtWhen(c.snoozed_until, now)}` : ''}
                         </Chip>
                         <WaitClock conversation={c} fetchedAt={conversation.dataUpdatedAt} now={now} />
-                        <span className="h-4 w-px bg-border" aria-hidden />
-                        {automation}
-                        <span className="hidden h-4 w-px bg-border sm:block" aria-hidden />
-                        <span className="hidden sm:inline">
-                            Owner: <b className="font-semibold">{owner ?? 'Unassigned'}</b>
-                        </span>
+                        <Sep />
+                        <span>{owner ? `Assigned to ${owner}` : 'Unassigned'}</span>
+                        {c.handler === 'bot' && c.bot && (
+                            <>
+                                <Sep />
+                                {automation}
+                            </>
+                        )}
                         {viewers.map((v) => (
-                            <span key={v.id} className="inline-flex items-center gap-1 rounded-full bg-info-bg px-2 py-0.5 text-[11px] font-semibold text-info">
-                                <OwnerAvatar name={v.name} className="size-4 text-[8px]" /> {v.name.split(' ')[0]} is {v.typing ? 'typing…' : 'viewing'}
-                            </span>
+                            <Fragment key={v.id}>
+                                <Sep />
+                                <span className="inline-flex items-center gap-1 font-medium text-info">
+                                    <OwnerAvatar name={v.name} className="size-4 text-[8px]" /> {v.name.split(' ')[0]} is {v.typing ? 'typing…' : 'viewing'}
+                                </span>
+                            </Fragment>
                         ))}
                     </div>
                 </header>
@@ -1143,7 +1180,13 @@ export function Thread({
                 />
             </div>
 
-            <ContextPanel conversation={c} open={ctxOpen} onClose={() => setCtxOpen(false)} now={now} />
+            <ContextPanel
+                conversation={c}
+                open={ctxOpen}
+                onClose={() => setCtxOpen(false)}
+                now={now}
+                onWriteNote={notesAllowed ? () => setMode('note') : undefined}
+            />
             <TemplateDialog
                 open={fullTemplate}
                 onOpenChange={setFullTemplate}

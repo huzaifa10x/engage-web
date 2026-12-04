@@ -13,6 +13,7 @@ import {
     TriangleAlertIcon,
 } from 'lucide-react';
 import { HoursStrip } from './hours-strip';
+import { usePhone } from '@/components/mobile/kit';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +24,15 @@ import { ResolvedList } from '@/components/inbox/resolved-list';
 import { WaitClock } from '@/components/inbox/wait-clock';
 import { OwnerAvatar, RingAvatar } from '@/components/inbox/window-ring';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+    DropdownMenu,
+    DropdownMenuCheckItem,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { usePullToRefresh } from '@/hooks/use-pull-to-refresh';
@@ -40,6 +49,7 @@ import {
     useConversationCounts,
     useConversations,
     useInboxTeams,
+    useStages,
     useTags,
 } from '@/lib/queries';
 import type { Conversation } from '@/lib/types';
@@ -49,6 +59,12 @@ import { ConnectPrompt, useNoNumber } from '@/components/app/connect-prompt';
 /** Mobile brief v5: Needs reply with the window open (closing soonest first), then closed, then the rest. */
 type QueueGroup = 'open' | 'closed' | 'rest';
 const GROUP_LABEL: Record<QueueGroup, string> = { open: 'Needs reply · window open', closed: 'Needs reply · template only', rest: 'Everything else' };
+/** Computers (prototype): the same groups, named in full. */
+const DESK_GROUP: Record<QueueGroup, string> = {
+    open: 'Needs reply · window open',
+    closed: 'Needs reply · window closed · template only',
+    rest: 'Waiting for customer',
+};
 function groupOf(c: Conversation, now: number): QueueGroup {
     if (c.status === 'closed' || c.state !== 'needs_reply') return 'rest';
 
@@ -81,8 +97,9 @@ type Filters = {
     snoozed: boolean;
     team: string;
     bot: string;
+    stage: string;
 };
-const NO_FILTERS: Filters = { window: 'any', unread: false, followup: false, tag: '', afterHours: false, snoozed: false, team: 'all', bot: 'all' };
+const NO_FILTERS: Filters = { window: 'any', unread: false, followup: false, tag: '', afterHours: false, snoozed: false, team: 'all', bot: 'all', stage: '' };
 const BOT_VIEWS = [
     { id: 'all', label: 'Any handler' },
     { id: 'bot', label: 'Bot answering' },
@@ -275,7 +292,10 @@ export function ConversationList({
 
         return params.get('tab') === 'needs_reply' && (a === 'me' || a === 'unassigned') ? a : null;
     });
-    const [sort, setSort] = useState<Sort>('priority');
+    const phone = usePhone();
+    const [phoneSort, setSort] = useState<Sort>('priority');
+    // Computers (prototype): one queue order; the sort menu stays on phones.
+    const sort: Sort = phone ? phoneSort : 'priority';
     const [filters, setFilters] = useState<Filters>(() => ({
         ...NO_FILTERS,
         afterHours: params.get('after_hours') === '1',
@@ -289,7 +309,8 @@ export function ConversationList({
     const now = useNow(15_000);
     const counts = useConversationCounts(phoneNumberId, polling ? 15_000 : false).data;
     const teams = useInboxTeams();
-    const tags = useTags(panel);
+    const tags = useTags(panel || !phone);
+    const stages = useStages(!phone);
 
     useEffect(() => {
         const t = setTimeout(() => setQ(search.trim()), 200);
@@ -306,7 +327,8 @@ export function ConversationList({
         Number(filters.afterHours) +
         Number(filters.snoozed) +
         Number(filters.team !== 'all') +
-        Number(filters.bot !== 'all');
+        Number(filters.bot !== 'all') +
+        Number(!!filters.stage);
 
     const resolvedView = view === 'resolved' && !q;
     const noNumber = useNoNumber();
@@ -324,6 +346,7 @@ export function ConversationList({
             unread: filters.unread,
             followup: filters.followup,
             tag: filters.tag || undefined,
+            stage: filters.stage || undefined,
             after_hours: filters.afterHours || undefined,
             team: filters.team === 'all' ? undefined : filters.team,
             view: filters.bot === 'all' ? undefined : (filters.bot as ConversationFilters['view']),
@@ -460,147 +483,179 @@ export function ConversationList({
                     </kbd>
                 </label>
             </div>
-            <TabStrip
-                view={view}
-                onView={(v) => {
-                    setView(v);
-                    setOnly(null);
-                    setSearch('');
-                }}
-                counts={tabCounts}
-            />
-            {view !== 'resolved' && (
-                <div className="flex items-center gap-1.5 border-b px-4 py-2">
-                    <button
-                        type="button"
-                        onClick={() => setPanel((p) => !p)}
-                        aria-expanded={panel}
-                        className={cn(
-                            'inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors duration-150 motion-reduce:transition-none',
-                            panel || activeFilters ? 'border-brand-500/40 bg-brand-50 text-brand-600' : 'text-ink-2 hover:bg-muted',
-                        )}
-                    >
-                        <ListFilterIcon className="size-[15px]" /> Filters
-                        {activeFilters > 0 && <span className="tabular-nums">· {activeFilters}</span>}
-                    </button>
-                    {view === 'needs' && only && (
-                        <button
-                            type="button"
-                            onClick={() => setOnly(null)}
-                            className="inline-flex h-[26px] items-center gap-1 rounded-full border border-brand-500/40 bg-brand-50 px-2.5 text-[12px] font-semibold text-brand-600"
-                        >
-                            {only === 'me' ? 'Mine only' : 'Unassigned only'} ×
-                        </button>
-                    )}
-                    <span className="flex-1" />
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
+            {phone ? (
+                <>
+                    <TabStrip
+                        view={view}
+                        onView={(v) => {
+                            setView(v);
+                            setOnly(null);
+                            setSearch('');
+                        }}
+                        counts={tabCounts}
+                    />
+                    {view !== 'resolved' && (
+                        <div className="flex items-center gap-1.5 border-b px-4 py-2">
                             <button
                                 type="button"
-                                className="inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold text-ink-2 hover:bg-muted"
+                                onClick={() => setPanel((p) => !p)}
+                                aria-expanded={panel}
+                                className={cn(
+                                    'inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors duration-150 motion-reduce:transition-none',
+                                    panel || activeFilters ? 'border-brand-500/40 bg-brand-50 text-brand-600' : 'text-ink-2 hover:bg-muted',
+                                )}
                             >
-                                <ArrowDownUpIcon className="size-[15px]" /> {SORTS.find((s) => s.id === sort)?.label}
+                                <ListFilterIcon className="size-[15px]" /> Filters
+                                {activeFilters > 0 && <span className="tabular-nums">· {activeFilters}</span>}
                             </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64">
-                            <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Sort</DropdownMenuLabel>
-                            {SORTS.map((s) => (
-                                <DropdownMenuItem key={s.id} onSelect={() => setSort(s.id)} className="gap-2">
-                                    <CheckIcon className={cn('size-4', sort !== s.id && 'invisible')} />
-                                    <span className="flex-1">{s.label}</span>
-                                    {s.hint && <span className="text-[11px] text-muted-foreground">{s.hint}</span>}
-                                </DropdownMenuItem>
-                            ))}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            )}
-            {panel && view !== 'resolved' && (
-                <div className="grid gap-2 border-b bg-muted/40 px-4 py-3 text-[13px]">
-                    <div className="flex items-center gap-2">
-                        <span className="w-12 text-muted-foreground">Window</span>
-                        <Segmented
-                            value={filters.window}
-                            options={[
-                                ['any', 'Any'],
-                                ['open', 'Open'],
-                                ['closing', 'Closing (under 6h)'],
-                                ['closed', 'Closed'],
-                            ]}
-                            onChange={(v) => setFilters((f) => ({ ...f, window: v as Filters['window'] }))}
-                        />
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="w-12 text-muted-foreground">Show</span>
-                        <Toggle on={filters.unread} onClick={() => setFilters((f) => ({ ...f, unread: !f.unread }))}>
-                            Unread
-                        </Toggle>
-                        <Toggle on={filters.followup} onClick={() => setFilters((f) => ({ ...f, followup: !f.followup }))}>
-                            Has follow-up
-                        </Toggle>
-                        <Toggle on={filters.afterHours} onClick={() => setFilters((f) => ({ ...f, afterHours: !f.afterHours }))}>
-                            <MoonIcon className="size-3" /> After hours
-                            {(counts?.after_hours ?? 0) > 0 && <span className="tabular-nums">· {counts?.after_hours}</span>}
-                        </Toggle>
-                        <Toggle on={filters.snoozed} onClick={() => setFilters((f) => ({ ...f, snoozed: !f.snoozed }))}>
-                            Snoozed only
-                        </Toggle>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="w-12 text-muted-foreground">Tag</span>
-                        <Select value={filters.tag || 'any'} onValueChange={(v) => setFilters((f) => ({ ...f, tag: v === 'any' ? '' : v }))}>
-                            <SelectTrigger size="sm" className="w-36" aria-label="Tag">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="any">Any tag</SelectItem>
-                                {(tags.data ?? []).map((t) => (
-                                    <SelectItem key={t.name} value={t.name}>
-                                        {t.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <Select value={filters.bot} onValueChange={(v) => setFilters((f) => ({ ...f, bot: v }))}>
-                            <SelectTrigger size="sm" className="w-36" aria-label="Chatbot">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {BOT_VIEWS.map((b) => (
-                                    <SelectItem key={b.id} value={b.id}>
-                                        {b.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {(teams.data ?? []).length > 0 && (
-                            <Select value={filters.team} onValueChange={(v) => setFilters((f) => ({ ...f, team: v }))}>
-                                <SelectTrigger size="sm" className="w-32" aria-label="Team">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All teams</SelectItem>
-                                    {(teams.data ?? []).map((t) => (
-                                        <SelectItem key={t.id} value={t.id}>
-                                            {t.name}
-                                        </SelectItem>
+                            {view === 'needs' && only && (
+                                <button
+                                    type="button"
+                                    onClick={() => setOnly(null)}
+                                    className="inline-flex h-[26px] items-center gap-1 rounded-full border border-brand-500/40 bg-brand-50 px-2.5 text-[12px] font-semibold text-brand-600"
+                                >
+                                    {only === 'me' ? 'Mine only' : 'Unassigned only'} ×
+                                </button>
+                            )}
+                            <span className="flex-1" />
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <button
+                                        type="button"
+                                        className="inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold text-ink-2 hover:bg-muted"
+                                    >
+                                        <ArrowDownUpIcon className="size-[15px]" /> {SORTS.find((s) => s.id === sort)?.label}
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-64">
+                                    <DropdownMenuLabel className="text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">
+                                        Sort
+                                    </DropdownMenuLabel>
+                                    {SORTS.map((s) => (
+                                        <DropdownMenuItem key={s.id} onSelect={() => setSort(s.id)} className="gap-2">
+                                            <CheckIcon className={cn('size-4', sort !== s.id && 'invisible')} />
+                                            <span className="flex-1">{s.label}</span>
+                                            {s.hint && <span className="text-[11px] text-muted-foreground">{s.hint}</span>}
+                                        </DropdownMenuItem>
                                     ))}
-                                </SelectContent>
-                            </Select>
-                        )}
-                        {activeFilters > 0 && (
-                            <button
-                                type="button"
-                                onClick={() => setFilters(NO_FILTERS)}
-                                className="ml-auto text-[12px] font-semibold text-brand-600 hover:underline"
-                            >
-                                Clear all
-                            </button>
-                        )}
-                    </div>
-                </div>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    )}
+                    {panel && view !== 'resolved' && (
+                        <div className="grid gap-2 border-b bg-muted/40 px-4 py-3 text-[13px]">
+                            <div className="flex items-center gap-2">
+                                <span className="w-12 text-muted-foreground">Window</span>
+                                <Segmented
+                                    value={filters.window}
+                                    options={[
+                                        ['any', 'Any'],
+                                        ['open', 'Open'],
+                                        ['closing', 'Closing (under 6h)'],
+                                        ['closed', 'Closed'],
+                                    ]}
+                                    onChange={(v) => setFilters((f) => ({ ...f, window: v as Filters['window'] }))}
+                                />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="w-12 text-muted-foreground">Show</span>
+                                <Toggle on={filters.unread} onClick={() => setFilters((f) => ({ ...f, unread: !f.unread }))}>
+                                    Unread
+                                </Toggle>
+                                <Toggle on={filters.followup} onClick={() => setFilters((f) => ({ ...f, followup: !f.followup }))}>
+                                    Has follow-up
+                                </Toggle>
+                                <Toggle on={filters.afterHours} onClick={() => setFilters((f) => ({ ...f, afterHours: !f.afterHours }))}>
+                                    <MoonIcon className="size-3" /> After hours
+                                    {(counts?.after_hours ?? 0) > 0 && <span className="tabular-nums">· {counts?.after_hours}</span>}
+                                </Toggle>
+                                <Toggle on={filters.snoozed} onClick={() => setFilters((f) => ({ ...f, snoozed: !f.snoozed }))}>
+                                    Snoozed only
+                                </Toggle>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="w-12 text-muted-foreground">Tag</span>
+                                <Select value={filters.tag || 'any'} onValueChange={(v) => setFilters((f) => ({ ...f, tag: v === 'any' ? '' : v }))}>
+                                    <SelectTrigger size="sm" className="w-36" aria-label="Tag">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="any">Any tag</SelectItem>
+                                        {(tags.data ?? []).map((t) => (
+                                            <SelectItem key={t.name} value={t.name}>
+                                                {t.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <Select value={filters.bot} onValueChange={(v) => setFilters((f) => ({ ...f, bot: v }))}>
+                                    <SelectTrigger size="sm" className="w-36" aria-label="Chatbot">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {BOT_VIEWS.map((b) => (
+                                            <SelectItem key={b.id} value={b.id}>
+                                                {b.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {(teams.data ?? []).length > 0 && (
+                                    <Select value={filters.team} onValueChange={(v) => setFilters((f) => ({ ...f, team: v }))}>
+                                        <SelectTrigger size="sm" className="w-32" aria-label="Team">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All teams</SelectItem>
+                                            {(teams.data ?? []).map((t) => (
+                                                <SelectItem key={t.id} value={t.id}>
+                                                    {t.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                                {activeFilters > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setFilters(NO_FILTERS)}
+                                        className="ml-auto text-[12px] font-semibold text-brand-600 hover:underline"
+                                    >
+                                        Clear all
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </>
+            ) : (
+                <>
+                    <DeskTabs
+                        view={view}
+                        onView={(v) => {
+                            setView(v);
+                            setOnly(null);
+                            setSearch('');
+                        }}
+                        counts={tabCounts}
+                    />
+                    {view !== 'resolved' && (
+                        <DeskFilters
+                            filters={filters}
+                            setFilters={setFilters}
+                            active={activeFilters}
+                            tags={(tags.data ?? []).map((t) => t.name)}
+                            stages={(stages.data ?? [])
+                                .filter((x) => !x.archived && (x.group ?? 'open') === 'open')
+                                .map((x) => [x.id, x.name] as [string, string])}
+                            teams={(teams.data ?? []).map((t) => [t.id, t.name] as [string, string])}
+                            afterHours={counts?.after_hours ?? 0}
+                            only={view === 'needs' ? only : null}
+                            clearOnly={() => setOnly(null)}
+                        />
+                    )}
+                </>
             )}
-
             <HoursStrip phoneNumberId={phoneNumberId} />
             {resolvedView ? (
                 <ResolvedList phoneNumberId={phoneNumberId} selectedClosure={selectedClosure} onOpen={onSelect} polling={polling} now={now} />
@@ -674,20 +729,29 @@ export function ConversationList({
                             {sort === 'priority' &&
                                 groupOf(c, now) !== (i > 0 ? groupOf(rows[i - 1]!, now) : null) &&
                                 rows.some((r) => groupOf(r, now) !== 'rest') && (
-                                    <li className="sticky top-0 z-[1] border-b bg-muted/95 px-4 py-1.5 text-[11.5px] font-bold tracking-[0.06em] text-muted-foreground uppercase backdrop-blur">
-                                        {GROUP_LABEL[groupOf(c, now)]}
+                                    <li
+                                        className={cn(
+                                            'sticky top-0 z-[1] border-b px-4 py-1.5 text-[11.5px] font-bold tracking-[0.06em] text-muted-foreground uppercase backdrop-blur',
+                                            phone ? 'bg-muted/95' : 'bg-card/95 pt-3 pb-2 text-[11px] font-semibold',
+                                        )}
+                                    >
+                                        {(phone ? GROUP_LABEL : DESK_GROUP)[groupOf(c, now)]}
                                     </li>
                                 )}
-                            <QueueCard
-                                c={c}
-                                now={now}
-                                fetchedAt={list.dataUpdatedAt}
-                                selected={c.id === selectedId}
-                                onSelect={() => onSelect(c.id)}
-                                showNumber={!phoneNumberId}
-                                onTake={take && c.assigned_membership_id === null ? () => take(c) : undefined}
-                                onResolve={resolve && c.status !== 'closed' ? () => resolve(c) : undefined}
-                            />
+                            {!phone ? (
+                                <DeskRow c={c} now={now} selected={c.id === selectedId} onSelect={() => onSelect(c.id)} />
+                            ) : (
+                                <QueueCard
+                                    c={c}
+                                    now={now}
+                                    fetchedAt={list.dataUpdatedAt}
+                                    selected={c.id === selectedId}
+                                    onSelect={() => onSelect(c.id)}
+                                    showNumber={!phoneNumberId}
+                                    onTake={take && c.assigned_membership_id === null ? () => take(c) : undefined}
+                                    onResolve={resolve && c.status !== 'closed' ? () => resolve(c) : undefined}
+                                />
+                            )}
                         </Fragment>
                     ))}
                     {list.hasNextPage && (
@@ -698,6 +762,28 @@ export function ConversationList({
                         </li>
                     )}
                 </ul>
+            )}
+            {!phone && (
+                <div className="flex gap-1 border-t px-3 py-1.5">
+                    {(['snoozed', 'resolved'] as const).map((v) => (
+                        <button
+                            key={v}
+                            type="button"
+                            aria-pressed={view === v}
+                            onClick={() => {
+                                setView(view === v ? 'needs' : v);
+                                setSearch('');
+                            }}
+                            className={cn(
+                                'rounded-md px-2.5 py-1.5 text-[13px] text-ink-2 hover:bg-muted',
+                                view === v && 'bg-foreground font-semibold text-white hover:bg-foreground',
+                            )}
+                        >
+                            {v === 'snoozed' ? 'Snoozed' : 'Resolved'}
+                            {v === 'snoozed' && counts?.snoozed ? <span className="ml-1.5 tabular-nums opacity-70">{counts.snoozed}</span> : null}
+                        </button>
+                    ))}
+                </div>
             )}
         </div>
     );
@@ -955,5 +1041,282 @@ function TabStrip({ view, onView, counts }: { view: InboxView; onView: (v: Inbox
             </div>
             {!end && <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent" />}
         </div>
+    );
+}
+
+/** Computers (prototype): Needs reply, Mine, Unassigned, All. Snoozed and Resolved sit under the list. */
+function DeskTabs({ view, onView, counts }: { view: InboxView; onView: (v: InboxView) => void; counts: Partial<Record<InboxView, number>> }) {
+    return (
+        <div role="tablist" aria-label="Inbox views" className="flex [scrollbar-width:none] gap-0.5 overflow-x-auto px-3 pb-2">
+            {TABS.slice(0, 4).map((t) => {
+                const on = view === t.id;
+                const n = counts[t.id];
+
+                return (
+                    <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={on}
+                        onClick={() => onView(t.id)}
+                        className={cn(
+                            'inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[13px] font-medium whitespace-nowrap',
+                            on ? 'bg-foreground font-semibold text-white' : 'text-ink-2 hover:bg-muted',
+                        )}
+                    >
+                        {t.label}
+                        {n !== undefined && (
+                            <span
+                                className={cn(
+                                    'rounded px-1.5 text-[11px] leading-4 font-semibold tabular-nums',
+                                    on ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
+                                )}
+                            >
+                                {n}
+                            </span>
+                        )}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
+
+const WINDOW_LABEL: Record<Filters['window'], string> = {
+    any: 'Any',
+    open: 'Open',
+    closing: 'Closing (under 6h)',
+    closing_2h: 'Closing (under 2h)',
+    closed: 'Closed',
+};
+
+/** Computers (prototype): one Filters menu; each filter in use is a chip with ×, then Clear all. */
+function DeskFilters({
+    filters: f,
+    setFilters,
+    active,
+    tags,
+    stages,
+    teams,
+    afterHours,
+    only,
+    clearOnly,
+}: {
+    filters: Filters;
+    setFilters: React.Dispatch<React.SetStateAction<Filters>>;
+    active: number;
+    tags: string[];
+    stages: [string, string][];
+    teams: [string, string][];
+    afterHours: number;
+    only: 'me' | 'unassigned' | null;
+    clearOnly: () => void;
+}) {
+    const set = (patch: Partial<Filters>) => setFilters((x) => ({ ...x, ...patch }));
+    const toggle = <K extends keyof Filters>(k: K, v: Filters[K], off: Filters[K]) => setFilters((x) => ({ ...x, [k]: x[k] === v ? off : v }));
+    const stageName = (id: string) => (id === 'none' ? 'No open deal' : (stages.find(([k]) => k === id)?.[1] ?? 'Stage'));
+    const chips: [string, () => void][] = [
+        ...(f.window !== 'any' ? [[`Window: ${WINDOW_LABEL[f.window]}`, () => set({ window: 'any' })] as [string, () => void]] : []),
+        ...(f.unread ? [['Unread', () => set({ unread: false })] as [string, () => void]] : []),
+        ...(f.followup ? [['Has follow-up', () => set({ followup: false })] as [string, () => void]] : []),
+        ...(f.afterHours ? [['After hours', () => set({ afterHours: false })] as [string, () => void]] : []),
+        ...(f.snoozed ? [['Snoozed only', () => set({ snoozed: false })] as [string, () => void]] : []),
+        ...(f.stage ? [[`Stage: ${stageName(f.stage)}`, () => set({ stage: '' })] as [string, () => void]] : []),
+        ...(f.tag ? [[`Tag: ${f.tag}`, () => set({ tag: '' })] as [string, () => void]] : []),
+        ...(f.team !== 'all' ? [[`Team: ${teams.find(([k]) => k === f.team)?.[1] ?? 'Team'}`, () => set({ team: 'all' })] as [string, () => void]] : []),
+        ...(f.bot !== 'all' ? [[BOT_VIEWS.find((b) => b.id === f.bot)?.label ?? 'Chatbot', () => set({ bot: 'all' })] as [string, () => void]] : []),
+        ...(only ? [[only === 'me' ? 'Mine only' : 'Unassigned only', clearOnly] as [string, () => void]] : []),
+    ];
+    const head = 'text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase';
+
+    return (
+        <div className="flex flex-wrap items-center gap-1.5 border-b px-3 pb-2.5">
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <button
+                        type="button"
+                        className="inline-flex h-7 items-center gap-1.5 rounded-md border bg-card px-2.5 text-[12.5px] font-medium hover:bg-muted"
+                    >
+                        Filters
+                        {active > 0 && (
+                            <span className="rounded bg-primary px-1.5 text-[11px] leading-4 font-semibold text-primary-foreground tabular-nums">{active}</span>
+                        )}
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-[70vh] w-60">
+                    <DropdownMenuLabel className={head}>Window</DropdownMenuLabel>
+                    {(['open', 'closing', 'closed'] as const).map((w) => (
+                        <DropdownMenuCheckItem key={w} checked={f.window === w} onSelect={(e) => (e.preventDefault(), toggle('window', w, 'any'))}>
+                            {WINDOW_LABEL[w]}
+                        </DropdownMenuCheckItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuCheckItem checked={f.unread} onSelect={(e) => (e.preventDefault(), set({ unread: !f.unread }))}>
+                        Unread only
+                    </DropdownMenuCheckItem>
+                    <DropdownMenuCheckItem checked={f.followup} onSelect={(e) => (e.preventDefault(), set({ followup: !f.followup }))}>
+                        Has a follow-up
+                    </DropdownMenuCheckItem>
+                    <DropdownMenuCheckItem checked={f.afterHours} onSelect={(e) => (e.preventDefault(), set({ afterHours: !f.afterHours }))}>
+                        Arrived after hours{afterHours > 0 ? ` · ${afterHours}` : ''}
+                    </DropdownMenuCheckItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className={head}>Deal stage</DropdownMenuLabel>
+                    {[...stages, ['none', 'No open deal'] as [string, string]].map(([id, name]) => (
+                        <DropdownMenuCheckItem key={id} checked={f.stage === id} onSelect={(e) => (e.preventDefault(), toggle('stage', id, ''))}>
+                            {name}
+                        </DropdownMenuCheckItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className={head}>Tag</DropdownMenuLabel>
+                    {tags.length === 0 && <p className="px-2 py-1.5 text-[12.5px] text-muted-foreground">No tags yet.</p>}
+                    {tags.map((t) => (
+                        <DropdownMenuCheckItem key={t} checked={f.tag === t} onSelect={(e) => (e.preventDefault(), toggle('tag', t, ''))}>
+                            {t}
+                        </DropdownMenuCheckItem>
+                    ))}
+                    {teams.length > 0 && (
+                        <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className={head}>Team</DropdownMenuLabel>
+                            {teams.map(([id, name]) => (
+                                <DropdownMenuCheckItem key={id} checked={f.team === id} onSelect={(e) => (e.preventDefault(), toggle('team', id, 'all'))}>
+                                    {name}
+                                </DropdownMenuCheckItem>
+                            ))}
+                        </>
+                    )}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className={head}>Chatbot</DropdownMenuLabel>
+                    {BOT_VIEWS.slice(1).map((b) => (
+                        <DropdownMenuCheckItem key={b.id} checked={f.bot === b.id} onSelect={(e) => (e.preventDefault(), toggle('bot', b.id, 'all'))}>
+                            {b.label}
+                        </DropdownMenuCheckItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <p className="px-2 py-1.5 text-[12px] text-muted-foreground">Marketing consent filters are in Segments.</p>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {chips.map(([label, off]) => (
+                <span
+                    key={label}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-[#cfe7a0] bg-[#f3fadf] pr-1 pl-2 text-[12.5px] font-medium"
+                >
+                    {label}
+                    <button
+                        type="button"
+                        aria-label={`Remove filter ${label}`}
+                        title="Remove filter"
+                        onClick={off}
+                        className="rounded px-1 text-muted-foreground hover:text-foreground"
+                    >
+                        ×
+                    </button>
+                </span>
+            ))}
+            {chips.length > 0 && (
+                <button
+                    type="button"
+                    className="text-[12.5px] font-medium text-info hover:underline"
+                    onClick={() => {
+                        setFilters(NO_FILTERS);
+                        clearOnly();
+                    }}
+                >
+                    Clear all
+                </button>
+            )}
+        </div>
+    );
+}
+
+/**
+ * Computers (prototype): a row is the window ring, name and time, the last message, then one status,
+ * the time left in the window, the first tag and the unread count.
+ */
+function DeskRow({ c, now, selected, onSelect }: { c: Conversation; now: number; selected: boolean; onSelect: () => void }) {
+    const name = c.contact?.display_name ?? 'WhatsApp user';
+    const who = c.last_message_by && c.last_message_by.kind !== 'customer' ? (c.last_message_by.name ?? 'Auto') : null;
+    const unread = c.unread_count > 0;
+    const tier = windowTier(c.window?.expires_at, now, !!c.contact?.last_inbound_at || !!c.window?.expires_at);
+    const state = c.status === 'closed' ? 'resolved' : c.snoozed_until ? 'snoozed' : c.state === 'needs_reply' ? 'needs' : 'waiting';
+    const tag = c.contact?.tags?.[0];
+    const pill = 'inline-flex h-[19px] items-center rounded px-1.5 text-[11.5px] font-semibold whitespace-nowrap';
+
+    return (
+        <li data-row={c.id} role="option" aria-selected={selected} className="relative">
+            <button
+                type="button"
+                onClick={onSelect}
+                className={cn(
+                    'relative flex w-full gap-3 border-b border-line-2 bg-card px-3.5 py-3 text-left transition-colors duration-150 hover:bg-background motion-reduce:transition-none',
+                    selected && 'bg-[#f3fadf] shadow-[inset_3px_0_0_var(--primary)] hover:bg-[#f3fadf]',
+                )}
+            >
+                <RingAvatar
+                    name={name}
+                    expiresAt={c.window?.expires_at}
+                    hasChat={!!c.contact?.last_inbound_at || !!c.window?.expires_at}
+                    className="size-10 text-[13px]"
+                    now={now}
+                />
+                <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-1.5">
+                        <b className={cn('min-w-0 flex-1 truncate text-[14px]', unread ? 'font-bold' : 'font-semibold')} dir="auto">
+                            {name}
+                        </b>
+                        {c.handler === 'bot' && <BotIcon className="size-[14px] shrink-0 self-center text-info" aria-label="A chatbot is answering" />}
+                        <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{fmtListTime(c.last_message_at, now)}</span>
+                    </span>
+                    <span className={cn('mt-0.5 block truncate text-[13px]', unread ? 'font-medium text-foreground' : 'text-ink-2')} dir="auto">
+                        {who && `${who}: `}
+                        {c.last_message_preview}
+                    </span>
+                    <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
+                        {state === 'needs' ? (
+                            <span className={cn(pill, 'bg-bad-bg text-bad')}>Needs reply</span>
+                        ) : state === 'waiting' ? (
+                            <span className={cn(pill, 'bg-muted text-ink-2')}>Waiting for customer</span>
+                        ) : state === 'snoozed' ? (
+                            <span className={cn(pill, 'bg-info-bg text-info')}>Snoozed · until {fmtTime(c.snoozed_until as string)}</span>
+                        ) : (
+                            <span className={cn(pill, 'bg-good-bg text-good')}>{c.resolution?.reason_label ?? 'Resolved'}</span>
+                        )}
+                        {state !== 'resolved' &&
+                            tier !== 'none' &&
+                            (tier === 'closed' ? (
+                                <span className="text-[12px] text-muted-foreground">Window closed</span>
+                            ) : (
+                                <span
+                                    className={cn(
+                                        'text-[12px] tabular-nums',
+                                        tier === 'critical' ? 'font-semibold text-bad' : tier === 'soon' ? 'font-semibold text-warn' : 'text-muted-foreground',
+                                    )}
+                                >
+                                    {dur(windowLeft(c.window.expires_at, now))} left
+                                </span>
+                            ))}
+                        {c.closes_before_open && state === 'needs' && (
+                            <span
+                                className={cn(pill, 'bg-bad-bg text-bad')}
+                                title="Their 24-hour window ends before you open: reply now, or send a template later"
+                            >
+                                Closes before you open
+                            </span>
+                        )}
+                        {tag && <span className={cn(pill, 'border font-medium text-ink-2')}>{tag}</span>}
+                        <span className="flex-1" />
+                        {unread && (
+                            <span
+                                className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11.5px] leading-5 font-semibold text-primary-foreground tabular-nums"
+                                aria-label={`${c.unread_count} unread`}
+                            >
+                                {c.unread_count}
+                            </span>
+                        )}
+                    </span>
+                </span>
+            </button>
+        </li>
     );
 }

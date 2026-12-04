@@ -441,7 +441,7 @@ export function Composer({
     ].filter((m) => m.id !== 'note' || onNote);
 
     return (
-        <div className="border-t bg-[#f0f2f5] px-4 pt-2 pb-3">
+        <div className="border-t bg-[#f0f2f5] px-4 pt-2 pb-3 md:bg-card">
             {banners}
             <div role="radiogroup" aria-label="Message type" className="mb-2 flex flex-wrap items-center gap-1">
                 {MODES.map(({ id: m, label, Icon, ...rest }) => (
@@ -453,7 +453,11 @@ export function Composer({
                         onClick={() => onMode(m)}
                         className={cn(
                             'inline-flex h-[26px] items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors duration-150 motion-reduce:transition-none',
-                            mode === m ? 'bg-white text-foreground' : 'text-ink-2 hover:bg-white/60',
+                            'md:h-7 md:rounded-md md:px-2.5 md:text-[13px] md:font-medium md:[&>svg]:hidden',
+                            mode === m
+                                ? 'bg-white text-foreground md:bg-[#f6f7f3]'
+                                : 'text-ink-2 hover:bg-white/60 md:text-muted-foreground md:hover:bg-[#f6f7f3]',
+                            mode === m && m === 'note' && 'md:bg-[#fff4e0] md:text-[#a85f00]',
                         )}
                     >
                         <Icon className="size-[15px]" />
@@ -468,7 +472,7 @@ export function Composer({
                         {m === 'reply' && !open && <LockIcon className="size-3 text-muted-foreground" aria-label="locked" />}
                     </button>
                 ))}
-                <span className="ml-auto text-[11px] text-muted-foreground max-md:hidden">{hint}</span>
+                <span className="ml-auto text-[11px] text-muted-foreground max-md:hidden md:text-[12px]">{hint}</span>
             </div>
             {/* Phones (prototype): quick replies as chips above the box; tap one to put it in the reply. */}
             {mode === 'reply' && !locked && (canned.data ?? []).length > 0 && (
@@ -618,7 +622,7 @@ export function Composer({
                                         ? 'Add a caption…'
                                         : touch
                                           ? 'Write a reply…'
-                                          : 'Type a WhatsApp reply… ( / for quick replies, Enter to send, Shift+Enter for new line )'
+                                          : 'Type a reply'
                             }
                             onPaste={(e) => {
                                 const file = [...e.clipboardData.files][0];
@@ -797,7 +801,12 @@ export function Composer({
                                 <AtSignIcon />
                             </Button>
                         )}
-                        <span className="flex-1" />
+                        <span className="min-w-0 flex-1 truncate px-1 text-[12px] text-muted-foreground">
+                            {!text.length &&
+                                (mode === 'note'
+                                    ? 'Only your team sees notes · @ to mention'
+                                    : !locked && 'Type / for saved replies · Shift+Enter for a new line')}
+                        </span>
                         <span className="text-[11px] text-muted-foreground tabular-nums">
                             {text.length ? `${text.length} / ${mode === 'note' ? 2000 : 4096}` : ''}
                         </span>
