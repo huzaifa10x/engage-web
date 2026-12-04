@@ -1,16 +1,14 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-import { PageHeader } from '@/components/app/page-header';
 import { useSession } from '@/components/app/session';
+import { Lnk } from '@/components/crm/ui';
 import { LastChangedLine } from '@/components/settings/last-changed';
+import { dropTarget, Grip, inlineInput, Lock, rowCls, SaveState, SetCard, SetPage, WarnBox } from '@/components/settings/set-ui';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -18,6 +16,7 @@ import { ApiError, errorMessage } from '@/lib/api';
 import { P } from '@/lib/permissions';
 import { keys, savePipeline, usePipeline } from '@/lib/queries';
 import type { PipelineSettings } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 type StageRow = { key: string; id: string | null; name: string; deals: number };
 type ReasonRow = { key: string; id: string | null; name: string; deals: number };
@@ -64,6 +63,8 @@ export default function PipelineStagesPage() {
     const [draft, setDraft] = useState<Draft | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [deleting, setDeleting] = useState<string | null>(null);
+    const [target, setTarget] = useState('');
     const base = useMemo(() => (pipeline.data ? fromServer(pipeline.data) : null), [pipeline.data]);
     const d = draft ?? base;
     const dirty = draft !== null;
@@ -115,172 +116,189 @@ export default function PipelineStagesPage() {
         }
     };
 
-    return (
-        <div className="mx-auto grid max-w-3xl gap-4 pb-20">
-            <PageHeader
-                title="Pipeline stages"
-                description={
-                    <>
-                        Your own stages, in order. Won and Lost always come last. Agents must pick a lost reason when a deal moves to {d.lost}.
-                        <LastChangedLine last={pipeline.data.last_changed.stages ?? pipeline.data.last_changed.lost_reasons} />
-                    </>
-                }
-            />
-            <p className="rounded-lg bg-muted px-3 py-2 text-[13px]" aria-label="Preview">
-                {flow}
-            </p>
+    const reorder = (k: 'stages' | 'reasons') => (from: number, to: number) =>
+        edit((x) => {
+            const list = x[k] as (StageRow | ReasonRow)[];
+            if (to < 0 || to >= list.length) return x;
 
-            <Card className="gap-0 p-0">
-                <ul className="divide-y">
+            return { ...x, [k]: move(list, from, to - from) };
+        });
+    const moveStages = reorder('stages');
+    const moveReasons = reorder('reasons');
+    // Deals that will sit in each stage after saving (its own, plus those moved in from deleted stages).
+    const count = (s: StageRow) => s.deals + removed.filter((r) => d.moves[r.id] === (s.id ?? s.name.trim())).reduce((n, r) => n + r.deals, 0);
+    const plural = (n: number) => `${n} deal${n === 1 ? '' : 's'}`;
+    const remove = (s: StageRow) => {
+        if (d.stages.length === 1) return setError('Keep at least one open stage.');
+        setError(null);
+        if (!s.id || count(s) === 0) return edit((x) => ({ ...x, stages: x.stages.filter((r) => r.key !== s.key) }));
+        setDeleting(s.key);
+        setTarget('');
+    };
+    const removeGo = (s: StageRow) => {
+        if (!target) return;
+        edit((x) => {
+            const moves = Object.fromEntries(Object.entries(x.moves).map(([k, v]) => [k, v === s.id ? target : v]));
+
+            return { ...x, stages: x.stages.filter((r) => r.key !== s.key), moves: { ...moves, [s.id!]: target } };
+        });
+        setDeleting(null);
+    };
+    const chip = 'rounded border bg-card px-2 py-0.5 text-[12.5px] font-semibold';
+
+    return (
+        <SetPage
+            dirty={dirty}
+            title="Pipeline stages"
+            description={
+                <>
+                    The steps a deal moves through. Deal chips, “Move to” buttons, pipeline columns and segments all use this list.
+                    <LastChangedLine last={pipeline.data.last_changed.stages ?? pipeline.data.last_changed.lost_reasons} />
+                </>
+            }
+            actions={
+                <SaveState dirty={dirty} saving={saving} onDiscard={() => (setDraft(null), setError(null), setDeleting(null))} onSave={() => void save()} />
+            }
+        >
+            <div className="flex max-w-[760px] flex-wrap items-center gap-1.5" aria-label="Preview">
+                {d.stages.map((s) => (
+                    <span key={s.key} className="contents">
+                        <span className={chip}>{s.name.trim() || 'Unnamed'}</span>
+                        <span className="text-muted-foreground">→</span>
+                    </span>
+                ))}
+                <span className={cn(chip, 'border-transparent bg-good-bg text-good')}>{d.won || 'Won'}</span>
+                <span className="text-muted-foreground">/</span>
+                <span className={cn(chip, 'border-transparent bg-bad-bg text-bad')}>{d.lost || 'Lost'}</span>
+            </div>
+
+            <SetCard title="Open stages" note="Drag ⋮⋮ to reorder. A deal moves from top to bottom, then to Won or Lost.">
+                <div className="flex flex-col gap-1.5">
                     {d.stages.map((s, i) => (
-                        <li key={s.key} className="flex items-center gap-2 px-3 py-2">
-                            <span className="w-6 text-center text-[12px] text-muted-foreground tabular-nums">{i + 1}</span>
-                            <Input
-                                value={s.name}
-                                maxLength={40}
-                                aria-label={`Stage ${i + 1} name`}
-                                onChange={(e) => edit((x) => ({ ...x, stages: x.stages.map((r) => (r.key === s.key ? { ...r, name: e.target.value } : r)) }))}
-                                className="h-9 flex-1"
-                            />
-                            <span className="w-16 text-right text-[12px] text-muted-foreground">{s.deals} deals</span>
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label="Move up"
-                                disabled={i === 0}
-                                onClick={() => edit((x) => ({ ...x, stages: move(x.stages, i, -1) }))}
-                            >
-                                <ArrowUpIcon />
-                            </Button>
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label="Move down"
-                                disabled={i === d.stages.length - 1}
-                                onClick={() => edit((x) => ({ ...x, stages: move(x.stages, i, 1) }))}
-                            >
-                                <ArrowDownIcon />
-                            </Button>
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label={`Remove ${s.name}`}
-                                disabled={d.stages.length === 1}
-                                onClick={() => edit((x) => ({ ...x, stages: x.stages.filter((r) => r.key !== s.key) }))}
-                            >
-                                <Trash2Icon />
-                            </Button>
-                        </li>
+                        <div key={s.key} className="flex flex-col gap-1.5">
+                            <div className={rowCls} {...dropTarget(i, moveStages)}>
+                                <Grip index={i} label={s.name || 'stage'} onMove={moveStages} />
+                                <input
+                                    value={s.name}
+                                    maxLength={40}
+                                    placeholder="Stage name"
+                                    aria-label={`Stage ${i + 1} name`}
+                                    autoFocus={!s.id && !s.name}
+                                    onChange={(e) =>
+                                        edit((x) => ({ ...x, stages: x.stages.map((r) => (r.key === s.key ? { ...r, name: e.target.value } : r)) }))
+                                    }
+                                    className={inlineInput}
+                                />
+                                <span className="min-w-16 text-right text-[12.5px] text-muted-foreground">{plural(count(s))}</span>
+                                <Button size="sm" variant="outline" onClick={() => remove(s)} aria-label={`Delete ${s.name}`}>
+                                    Delete
+                                </Button>
+                            </div>
+                            {deleting === s.key && (
+                                <WarnBox className="flex flex-wrap items-center gap-2">
+                                    <b className="font-semibold">
+                                        {count(s) === 1 ? '1 deal is' : `${count(s)} deals are`} in {s.name}.
+                                    </b>
+                                    Move {count(s) === 1 ? 'it' : 'them'} to
+                                    <Select value={target} onValueChange={setTarget}>
+                                        <SelectTrigger size="sm" className="w-44 bg-card" aria-label={`Move the deals in ${s.name} to`}>
+                                            <SelectValue placeholder="Choose a stage" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {d.stages
+                                                .filter((r) => r.key !== s.key && r.name.trim())
+                                                .map((r) => (
+                                                    <SelectItem key={r.key} value={r.id ?? r.name.trim()}>
+                                                        {r.name}
+                                                    </SelectItem>
+                                                ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Button size="sm" variant="destructive" disabled={!target} onClick={() => removeGo(s)}>
+                                        Move deals and delete
+                                    </Button>
+                                    <Lnk onClick={() => setDeleting(null)}>Cancel</Lnk>
+                                </WarnBox>
+                            )}
+                        </div>
                     ))}
-                    {[
-                        ['won', d.won, pipeline.data.won?.deals ?? 0],
-                        ['lost', d.lost, pipeline.data.lost?.deals ?? 0],
-                    ].map(([k, name, deals]) => (
-                        <li key={k as string} className="flex items-center gap-2 bg-muted/40 px-3 py-2">
-                            <span className="w-6 text-center text-[11px] font-semibold text-muted-foreground uppercase">{k === 'won' ? 'W' : 'L'}</span>
-                            <Input
-                                value={name as string}
-                                maxLength={40}
-                                aria-label={k === 'won' ? 'Won stage name' : 'Lost stage name'}
-                                onChange={(e) => edit((x) => ({ ...x, [k as string]: e.target.value }))}
-                                className="h-9 flex-1"
-                            />
-                            <span className="w-16 text-right text-[12px] text-muted-foreground">{deals as number} deals</span>
-                            <span className="w-[104px] text-[11px] text-muted-foreground">Fixed at the end</span>
-                        </li>
-                    ))}
-                </ul>
-                <div className="border-t px-3 py-2">
+                </div>
+                <div>
                     <Button
                         size="sm"
                         variant="outline"
                         disabled={d.stages.length >= 28}
                         onClick={() => edit((x) => ({ ...x, stages: [...x.stages, { key: `new-${++seq}`, id: null, name: '', deals: 0 }] }))}
                     >
-                        <PlusIcon /> Add stage
+                        + Add stage
                     </Button>
                 </div>
-            </Card>
+            </SetCard>
 
-            {removed.filter((s) => s.deals > 0).length > 0 && (
-                <Card className="gap-2 border-warn/40 p-4 text-[13px]">
-                    <b className="font-semibold">Where do their deals go?</b>
-                    {removed
-                        .filter((s) => s.deals > 0)
-                        .map((s) => (
-                            <label key={s.id} className="flex flex-wrap items-center gap-2">
-                                <span className="min-w-40">
-                                    {s.deals} deals in “{s.name}”
-                                </span>
-                                <Select value={d.moves[s.id] ?? ''} onValueChange={(v) => edit((x) => ({ ...x, moves: { ...x.moves, [s.id]: v } }))}>
-                                    <SelectTrigger size="sm" className="w-52" aria-label={`Move the deals in ${s.name} to`}>
-                                        <SelectValue placeholder="Choose a stage" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {d.stages
-                                            .filter((r) => r.name.trim())
-                                            .map((r) => (
-                                                <SelectItem key={r.key} value={r.id ?? r.name.trim()}>
-                                                    {r.name}
-                                                </SelectItem>
-                                            ))}
-                                    </SelectContent>
-                                </Select>
-                            </label>
-                        ))}
-                </Card>
+            <SetCard title="Closing stages" note="Always at the end. You can rename them, but not move or delete them.">
+                {(
+                    [
+                        ['won', d.won, pipeline.data.won?.deals ?? 0, 'Closes the deal as won'],
+                        ['lost', d.lost, pipeline.data.lost?.deals ?? 0, 'Closes the deal as lost · asks for a reason'],
+                    ] as const
+                ).map(([k, name, deals, what]) => (
+                    <div key={k} className={cn(rowCls, 'bg-muted/50')}>
+                        <Lock />
+                        <input
+                            value={name}
+                            maxLength={40}
+                            aria-label={k === 'won' ? 'Won stage name' : 'Lost stage name'}
+                            onChange={(e) => edit((x) => ({ ...x, [k]: e.target.value }))}
+                            className={inlineInput}
+                        />
+                        <span className="text-[12px] whitespace-nowrap text-muted-foreground max-sm:hidden">{what}</span>
+                        <span className="min-w-16 text-right text-[12.5px] text-muted-foreground">{plural(deals)}</span>
+                    </div>
+                ))}
+            </SetCard>
+
+            {removed.some((s) => s.deals > 0 && !d.moves[s.id]) && (
+                <WarnBox>Some deals are in stages that won’t exist after saving. Discard and delete the stage again to choose where they go.</WarnBox>
             )}
 
-            <Card className="gap-3 p-4">
-                <div>
-                    <b className="block font-semibold">Lost reasons</b>
-                    <span className="text-[13px] text-muted-foreground">
-                        Agents must pick one when a deal moves to {d.lost}. Renaming updates the deals that use it.
-                    </span>
-                </div>
-                <ul className="grid gap-1.5">
+            <SetCard title="Lost reasons" note={`Agents must pick one when a deal moves to ${d.lost}. Renaming a reason updates the deals that use it.`}>
+                <div className="flex flex-col gap-1.5">
                     {d.reasons.map((r, i) => (
-                        <li key={r.key} className="flex items-center gap-2">
-                            <Input
+                        <div key={r.key} className={rowCls} {...dropTarget(i, moveReasons)}>
+                            <Grip index={i} label={r.name || 'reason'} onMove={moveReasons} />
+                            <input
                                 value={r.name}
                                 maxLength={80}
+                                placeholder="Reason"
                                 aria-label={`Lost reason ${i + 1}`}
+                                autoFocus={!r.id && !r.name}
                                 onChange={(e) => edit((x) => ({ ...x, reasons: x.reasons.map((y) => (y.key === r.key ? { ...y, name: e.target.value } : y)) }))}
-                                className="h-9 flex-1"
+                                className={inlineInput}
                             />
-                            <span className="w-16 text-right text-[12px] text-muted-foreground">{r.deals} deals</span>
+                            <span className="min-w-16 text-right text-[12.5px] text-muted-foreground">{plural(r.deals)}</span>
                             <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label="Move up"
-                                disabled={i === 0}
-                                onClick={() => edit((x) => ({ ...x, reasons: move(x.reasons, i, -1) }))}
-                            >
-                                <ArrowUpIcon />
-                            </Button>
-                            <Button
-                                size="icon-sm"
-                                variant="ghost"
-                                aria-label={`Remove ${r.name}`}
+                                size="sm"
+                                variant="outline"
+                                aria-label={`Delete ${r.name}`}
                                 onClick={() => edit((x) => ({ ...x, reasons: x.reasons.filter((y) => y.key !== r.key) }))}
                             >
-                                <Trash2Icon />
+                                Delete
                             </Button>
-                        </li>
+                        </div>
                     ))}
-                </ul>
+                </div>
                 {removedReasons
                     .filter((r) => r.deals > 0)
                     .map((r) => (
-                        <label key={r.id} className="flex flex-wrap items-center gap-2 text-[13px]">
-                            <span className="min-w-40">
-                                {r.deals} deals lost because “{r.name}”
+                        <WarnBox key={r.id} className="flex flex-wrap items-center gap-2">
+                            <span>
+                                {plural(r.deals)} lost because “{r.name}”:
                             </span>
                             <Select
                                 value={d.reasonMoves[r.id] ?? '__keep__'}
                                 onValueChange={(v) => edit((x) => ({ ...x, reasonMoves: { ...x.reasonMoves, [r.id]: v === '__keep__' ? null : v } }))}
                             >
-                                <SelectTrigger size="sm" className="w-56" aria-label={`Deals lost because ${r.name}`}>
+                                <SelectTrigger size="sm" className="w-60 bg-card" aria-label={`Deals lost because ${r.name}`}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -294,30 +312,30 @@ export default function PipelineStagesPage() {
                                         ))}
                                 </SelectContent>
                             </Select>
-                        </label>
+                        </WarnBox>
                     ))}
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-4">
                     <Button
                         size="sm"
                         variant="outline"
                         onClick={() => edit((x) => ({ ...x, reasons: [...x.reasons, { key: `new-${++seq}`, id: null, name: '', deals: 0 }] }))}
                     >
-                        <PlusIcon /> Add reason
+                        + Add reason
                     </Button>
                     <label className="flex items-center gap-2 text-[13px]">
-                        <Switch checked={d.other} onCheckedChange={(v) => edit((x) => ({ ...x, other: v }))} /> Other (the agent types a reason)
+                        <Switch checked={d.other} onCheckedChange={(v) => edit((x) => ({ ...x, other: v }))} /> Allow “Other” (the agent types a reason)
                     </label>
                 </div>
                 {pipeline.data.typed_reasons.length > 0 && (
-                    <div className="grid gap-1 border-t pt-3 text-[13px]">
-                        <span className="text-muted-foreground">Typed by agents under Other</span>
+                    <div className="mt-1 flex flex-col gap-1 border-t pt-3 text-[13px]">
+                        <span className="text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Typed by agents under Other</span>
                         {pipeline.data.typed_reasons.map((t) => {
                             const made = d.promote.includes(t.reason);
 
                             return (
                                 <span key={t.reason} className="flex items-center gap-2">
                                     <span className="min-w-0 flex-1 truncate">
-                                        {t.reason} · {t.deals} deals
+                                        {t.reason} <span className="text-muted-foreground">· {plural(t.deals)}</span>
                                     </span>
                                     <Button
                                         size="sm"
@@ -338,24 +356,9 @@ export default function PipelineStagesPage() {
                         })}
                     </div>
                 )}
-            </Card>
+            </SetCard>
 
-            {error && (
-                <p role="alert" className="text-[13px] text-bad">
-                    {error}
-                </p>
-            )}
-            {dirty && (
-                <div className="sticky bottom-4 flex items-center justify-end gap-2 rounded-xl border bg-card p-3 shadow-lg">
-                    <span className="mr-auto text-[13px] text-muted-foreground">Unsaved changes. Nothing changes until you save.</span>
-                    <Button variant="outline" onClick={() => (setDraft(null), setError(null))}>
-                        Discard
-                    </Button>
-                    <Button onClick={() => void save()} disabled={saving}>
-                        {saving ? 'Saving…' : 'Save changes'}
-                    </Button>
-                </div>
-            )}
-        </div>
+            {error && <WarnBox className="border-bad/40 bg-bad-bg text-bad">{error}</WarnBox>}
+        </SetPage>
     );
 }

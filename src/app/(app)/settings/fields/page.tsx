@@ -1,16 +1,14 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { PageHeader } from '@/components/app/page-header';
 import { useSession } from '@/components/app/session';
 import { typeLabel } from '@/components/contacts/contact-field-dialog';
 import { LastChangedLine } from '@/components/settings/last-changed';
+import { dropTarget, Grip, SetPage } from '@/components/settings/set-ui';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { confirmAction } from '@/components/ui/confirm';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,105 +36,117 @@ export default function ContactFieldsPage() {
     const qc = useQueryClient();
     const info = useContactFieldsInfo(true);
     const [editing, setEditing] = useState<ContactField | 'new' | null>(null);
+    // The new order while it saves, so a dragged row doesn't jump back.
+    const [order, setOrder] = useState<string[] | null>(null);
     const fields = [...(info.data?.data ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     const refresh = () => void qc.invalidateQueries({ queryKey: keys.contactFields });
 
     if (!can(P.SettingsManage)) return <p className="text-muted-foreground">Only Owners and Admins manage contact fields.</p>;
     if (!info.data) return <Skeleton className="h-96" />;
 
-    const reorder = async (i: number, by: number) => {
-        const ids = fields.map((f) => f.id);
-        const [x] = ids.splice(i, 1);
-        ids.splice(i + by, 0, x!);
+    const list = order ? order.map((id) => fields.find((f) => f.id === id)).filter((f): f is ContactField => !!f) : fields;
+    const total = info.data.meta.contacts;
+    const inInbox = list.filter((f) => f.show_in_inbox).length;
+    const reorder = async (from: number, to: number) => {
+        if (to < 0 || to >= list.length) return;
+        const ids = list.map((f) => f.id);
+        const [x] = ids.splice(from, 1);
+        ids.splice(to, 0, x!);
+        setOrder(ids);
         try {
             await reorderContactFields(ids);
-            refresh();
+            await qc.invalidateQueries({ queryKey: keys.contactFields });
         } catch (e) {
             toast.error(errorMessage(e));
+        } finally {
+            setOrder(null);
         }
     };
     const toggleInbox = async (f: ContactField, on: boolean) => {
         try {
             await updateContactField(f.id, { label: f.label, show_in_inbox: on });
             refresh();
+            toast.success(`${f.label} ${on ? 'now shows' : 'no longer shows'} in the Inbox panel.`);
         } catch (e) {
             toast.error(errorMessage(e));
         }
     };
+    const th = 'px-3 py-2.5 text-[11px] font-semibold tracking-[0.06em] uppercase';
 
     return (
-        <div className="mx-auto grid max-w-4xl gap-4 pb-16">
-            <PageHeader
-                title="Contact fields"
-                description={
-                    <>
-                        What you keep on each customer. Fields set to Show in Inbox appear in the chat panel; required fields that are empty show as Missing
-                        (they never block saving).
-                        <LastChangedLine last={info.data.meta.last_changed} />
-                    </>
-                }
-                actions={
-                    <Button onClick={() => setEditing('new')}>
-                        <PlusIcon /> Add field
-                    </Button>
-                }
-            />
-            <Card className="gap-0 overflow-x-auto p-0">
-                <table className="w-full min-w-[640px] text-[13px]">
-                    <thead className="border-b text-left text-[12px] text-muted-foreground">
+        <SetPage
+            title="Contact fields"
+            description={
+                <>
+                    Extra details you keep about each customer. Agents fill them in on the contact record; the ones you choose also show in the Inbox.
+                    <LastChangedLine last={info.data.meta.last_changed} />
+                </>
+            }
+            actions={<Button onClick={() => setEditing('new')}>+ Add field</Button>}
+        >
+            <div className="overflow-x-auto rounded-[10px] border bg-card">
+                <table className="w-full min-w-[720px] text-[13.5px]">
+                    <thead className="border-b text-left text-muted-foreground">
                         <tr>
-                            <th className="px-3 py-2 font-medium">Name</th>
-                            <th className="px-3 py-2 font-medium">Type</th>
-                            <th className="px-3 py-2 font-medium">Group</th>
-                            <th className="px-3 py-2 font-medium">Required</th>
-                            <th className="px-3 py-2 font-medium">Show in Inbox</th>
-                            <th className="px-3 py-2 text-right font-medium">Contacts</th>
-                            <th className="w-20 px-3 py-2" />
+                            <th className="w-10" />
+                            <th className={th}>Field</th>
+                            <th className={th}>Type</th>
+                            <th className={th}>Group</th>
+                            <th className={th}>Required</th>
+                            <th className={th}>Show in Inbox</th>
+                            <th className={th}>Contacts with a value</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y">
-                        {fields.length === 0 && (
+                        {list.length === 0 && (
                             <tr>
                                 <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">
                                     No fields yet. Add the details you ask every customer, like their preferred car or pickup area.
                                 </td>
                             </tr>
                         )}
-                        {fields.map((f, i) => (
-                            <tr key={f.id} className="cursor-pointer hover:bg-muted/40" onClick={() => setEditing(f)}>
-                                <td className="px-3 py-2 font-semibold">{f.label}</td>
-                                <td className="px-3 py-2">{label(f.type)}</td>
-                                <td className="px-3 py-2 text-muted-foreground">{f.group ?? '—'}</td>
-                                <td className="px-3 py-2">{f.required ? 'Yes' : '—'}</td>
-                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                        {list.map((f, i) => (
+                            <tr
+                                key={f.id}
+                                className="cursor-pointer hover:bg-muted/40 data-[over]:bg-[#f3fadf]"
+                                onClick={() => setEditing(f)}
+                                {...dropTarget(i, (from, to) => void reorder(from, to))}
+                            >
+                                <td className="py-2.5 pl-3" onClick={(e) => e.stopPropagation()}>
+                                    <Grip index={i} label={f.label} onMove={(from, to) => void reorder(from, to)} />
+                                </td>
+                                <td className="px-3 py-2.5">
+                                    <b className="font-semibold">{f.label}</b>
+                                    {f.help && <span className="block text-[12.5px] text-muted-foreground">{f.help}</span>}
+                                </td>
+                                <td className="px-3 py-2.5">
+                                    {label(f.type)}
+                                    {(f.type === 'select' || f.type === 'multi_select') && (
+                                        <span className="text-muted-foreground"> · {(f.options ?? []).length} options</span>
+                                    )}
+                                </td>
+                                <td className="px-3 py-2.5">{f.group ?? <span className="text-muted-foreground">—</span>}</td>
+                                <td className="px-3 py-2.5">{f.required ? 'Yes' : <span className="text-muted-foreground">No</span>}</td>
+                                <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
                                     <Switch
                                         checked={!!f.show_in_inbox}
                                         onCheckedChange={(v) => void toggleInbox(f, v)}
                                         aria-label={`Show ${f.label} in Inbox`}
                                     />
                                 </td>
-                                <td className="px-3 py-2 text-right tabular-nums">{f.contacts ?? 0}</td>
-                                <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
-                                    <span className="flex justify-end">
-                                        <Button size="icon-sm" variant="ghost" aria-label="Move up" disabled={i === 0} onClick={() => void reorder(i, -1)}>
-                                            <ArrowUpIcon />
-                                        </Button>
-                                        <Button
-                                            size="icon-sm"
-                                            variant="ghost"
-                                            aria-label="Move down"
-                                            disabled={i === fields.length - 1}
-                                            onClick={() => void reorder(i, 1)}
-                                        >
-                                            <ArrowDownIcon />
-                                        </Button>
-                                    </span>
+                                <td className="px-3 py-2.5 text-muted-foreground tabular-nums">
+                                    {f.contacts ?? 0}
+                                    {total !== undefined ? ` of ${total}` : ''}
                                 </td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
-            </Card>
+            </div>
+            <p className="text-[12.5px] text-muted-foreground">
+                Click a field to edit it. Drag ⋮⋮ to change the order on contact records and in the Inbox. {inInbox} field{inInbox === 1 ? ' is' : 's are'}{' '}
+                shown in the Inbox: the first 6 are visible, the rest under “Show more”.
+            </p>
             <FieldPanel
                 field={editing}
                 types={ORDER.filter((t) => info.data.meta.types.includes(t))}
@@ -144,7 +154,7 @@ export default function ContactFieldsPage() {
                 onClose={() => setEditing(null)}
                 onSaved={refresh}
             />
-        </div>
+        </SetPage>
     );
 }
 

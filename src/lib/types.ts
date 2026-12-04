@@ -1123,6 +1123,8 @@ export type ContactFieldsAllowance = {
     advanced: boolean;
     types: ContactFieldType[];
     used: number;
+    /** Contacts in the workspace, for "4 of 17 have a value". */
+    contacts?: number;
     last_changed?: LastChanged | null;
 };
 
