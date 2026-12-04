@@ -238,7 +238,8 @@ export function ContactRecordSheet({
                 aria-describedby={undefined}
                 closeLabel="Close contact"
                 hideClose
-                className="w-full max-w-[560px] gap-0 overflow-y-auto p-0 motion-reduce:animate-none min-[1000px]:w-[clamp(460px,50vw,920px)] min-[1000px]:max-w-none"
+                // The phone sheet clips its content (other sheets scroll an inner body); this one scrolls itself.
+                className="w-full max-w-[560px] gap-0 overflow-y-auto overscroll-contain p-0 motion-reduce:animate-none max-sm:overflow-y-auto! min-[1000px]:w-[clamp(460px,50vw,920px)] min-[1000px]:max-w-none"
                 onEscapeKeyDown={(e) => {
                     // An open field edit is cancelled first (the editor handles Esc itself).
                     if ((e.target as HTMLElement | null)?.closest?.('[aria-invalid],input,select')) e.preventDefault();
