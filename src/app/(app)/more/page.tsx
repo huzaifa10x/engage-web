@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { TABS } from '@/components/app/mobile-tab-bar';
-import { isVisible, NAV, type NavItem, roleAllows } from '@/components/app/nav';
+import { CRM_NAV, isVisible, NAV, type NavItem, roleAllows, SETTINGS_NAV } from '@/components/app/nav';
 import { useSession } from '@/components/app/session';
 import { InstallGuide } from '@/components/mobile/install-guide';
 import { Avatar } from '@/components/ui/avatar';
@@ -54,20 +54,26 @@ export default function MorePage() {
     const roleKey = membership.role?.key;
     const growth = me.growth?.tier === 'full';
     const growthAny = growth || me.growth?.tier === 'chip';
+    // Contacts & CRM and Settings open their own menu on a computer; on the phone their pages are listed here.
+    const owner = membership.role?.key === 'owner' && !!membership.role.is_system;
+    const expand = (i: NavItem): NavItem[] =>
+        i.opens === 'crm' ? [i, ...CRM_NAV] : i.opens === 'settings' ? SETTINGS_NAV.flatMap((g) => g.items).filter((x) => !x.ownerOnly || owner) : [i];
     const sections = NAV.map((s) => ({
         title: s.title,
-        items: s.items.filter(
-            (i) =>
-                i.href &&
-                !i.heading &&
-                !i.desktopOnly &&
-                !ROOTS.has(i.href.split('?')[0]!) &&
-                isVisible(i) &&
-                (!i.permission || can(i.permission)) &&
-                (!i.growth || growth) &&
-                (!i.growthAny || growthAny) &&
-                roleAllows(i, roleKey),
-        ),
+        items: s.items
+            .flatMap(expand)
+            .filter(
+                (i) =>
+                    i.href &&
+                    !i.heading &&
+                    !i.desktopOnly &&
+                    !ROOTS.has(i.href.split('?')[0]!) &&
+                    isVisible(i) &&
+                    (!i.permission || can(i.permission)) &&
+                    (!i.growth || growth) &&
+                    (!i.growthAny || growthAny) &&
+                    roleAllows(i, roleKey),
+            ),
     })).filter((s) => s.items.length > 0);
 
     const signOut = async () => {

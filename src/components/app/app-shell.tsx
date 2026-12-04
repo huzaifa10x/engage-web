@@ -21,8 +21,9 @@ import { OutboxRunner } from './outbox-runner';
 import { PushBridge } from './push-bridge';
 import { ActivityPing, AvailabilitySwitch } from './availability';
 import { NotificationBell } from './notification-bell';
-import { numberScope, UNRELEASED_ROUTES } from './nav';
+import { numberScope, sectionOf, UNRELEASED_ROUTES } from './nav';
 import { NumberSwitcher } from './number-switcher';
+import { SectionNav } from './section-nav';
 import { Sidebar } from './sidebar';
 import { UserMenu } from './user-menu';
 import { WorkspaceSwitcher } from './workspace-switcher';
@@ -51,10 +52,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // The inbox is an app-within-the-app: full height, panes scroll independently.
     const pathname = usePathname();
     const fullBleed = pathname.startsWith('/inbox');
-    // Chatbots & Flows has its own section menu beside the app sidebar, flush with it.
-    // Contacts & CRM (3.5) spans the page under its own header and tabs.
+    // Chatbots & Flows, Contacts & CRM and Settings have their own menu beside the app's (prototype),
+    // flush with it; the main menu folds to icons.
     const chatbotsPage = pathname === '/chatbots' || pathname.startsWith('/chatbots/');
-    const flush = chatbotsPage || pathname === '/contacts' || pathname.startsWith('/contacts/');
+    const ownMenu = sectionOf(pathname);
+    // Phones: Contacts and Pipeline are full-width (the mobile title supplies its own padding).
+    const phoneFlush = pathname === '/contacts' || pathname.startsWith('/contacts/') || pathname === '/pipeline';
+    const flush = chatbotsPage || ownMenu !== null;
     // Opening Chatbots & Flows folds the main menu to icons so the section's own menu (its submenu)
     // stays open with room for the work; the toggle shows the full menu again for this visit only,
     // and the person's own choice for every other page is left alone.
@@ -66,7 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // Phones: inside a chat the composer owns the bottom of the screen.
     const tabBarHidden = fullBleed && chatOpen;
     useKeyboardInset(tabBarHidden);
-    const section = chatbotsPage ? 'chatbots' : chatFold ? 'inbox' : null;
+    const section = chatbotsPage ? 'chatbots' : ownMenu !== null ? ownMenu : chatFold ? 'inbox' : null;
     if (section === null && expandedIn !== null) setExpandedIn(null); // leaving the section: next visit folds again
     const rail = section !== null && expandedIn !== section;
     const menuHidden = section !== null ? rail : collapsed;
@@ -174,7 +178,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     tabBarHidden && 'max-lg:pb-[max(var(--kb,0px),env(safe-area-inset-bottom))]',
                                 )}
                             >
-                                {children}
+                                {ownMenu !== null ? (
+                                    <>
+                                        <SectionNav section={ownMenu} />
+                                        <div
+                                            className={cn(
+                                                'min-w-0 flex-1 lg:px-7 lg:pt-6 lg:pb-10',
+                                                !phoneFlush && 'px-4 py-6 max-lg:mx-auto max-lg:mb-6 max-lg:max-w-7xl sm:px-6',
+                                            )}
+                                        >
+                                            {children}
+                                        </div>
+                                    </>
+                                ) : (
+                                    children
+                                )}
                             </main>
                             <MobileTabBar hidden={tabBarHidden} />
                             <Suspense>

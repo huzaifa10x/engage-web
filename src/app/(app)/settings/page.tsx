@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { usePhone } from '@/components/mobile/kit';
 import { DataExportsCard } from '@/components/settings/data-exports-card';
 import { RetentionCard } from '@/components/settings/retention-card';
 import { ContactErasureCard } from '@/components/settings/contact-erasure-card';
@@ -383,6 +384,16 @@ const TABS: [Tab, string][] = [
     ['security', 'Security'],
 ];
 
+const TITLES: Partial<Record<Tab, string>> = { workspace: 'General', inbox: 'Saved replies', notifications: 'Email notifications' };
+const DESCRIPTIONS: Record<Tab, string> = {
+    workspace: 'Your workspace name, time zone, date format and language.',
+    company: 'Your company details, used on invoices and in messages.',
+    inbox: 'Saved replies your team inserts with / and the rules for the shared inbox.',
+    data: 'Exports, how long data is kept, erasing a contact and deleting the workspace.',
+    notifications: 'What reaches you on this phone and by email.',
+    security: 'Two-step sign-in and the devices that stay signed in.',
+};
+
 /** Tabs about the person rather than the workspace: open to everyone. */
 const PERSONAL: Tab[] = ['notifications', 'security'];
 
@@ -408,6 +419,11 @@ export default function SettingsPage() {
     }, [askedHours, router]);
     const asked = params.get('tab') as Tab | null;
     const tab: Tab = asked && tabs.some(([t]) => t === asked) ? asked : (tabs[0]?.[0] ?? 'security');
+    // On a computer each tab is its own link in the Settings menu: the address names it, so the menu shows where you are.
+    const phone = usePhone();
+    useEffect(() => {
+        if (!phone && !askedHours && asked !== tab) router.replace(`/settings?tab=${tab}`, { scroll: false });
+    }, [phone, askedHours, asked, tab, router]);
     const open = (t: Tab) => {
         const q = new URLSearchParams(params.toString());
         q.set('tab', t);
@@ -418,10 +434,11 @@ export default function SettingsPage() {
     return (
         <>
             <PageHeader
-                title="Settings"
-                description="Your workspace, company, saved replies, data, notifications and sign-in. Business hours, pipeline stages, contact fields and Plan and billing have their own pages in the Settings menu."
+                title={phone ? 'Settings' : (TITLES[tab] ?? TABS.find(([t]) => t === tab)?.[1] ?? 'Settings')}
+                description={phone ? undefined : DESCRIPTIONS[tab]}
             />
-            <Tabs value={tab} onValueChange={(v) => open(v as Tab)}>
+            {/* The phone keeps its tabs; a computer has the Settings menu beside the page. */}
+            <Tabs value={tab} onValueChange={(v) => open(v as Tab)} className="lg:hidden">
                 <TabsList className="mb-4 flex-wrap">
                     {tabs.map(([t, label]) => (
                         <TabsTrigger key={t} value={t}>

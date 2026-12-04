@@ -336,6 +336,16 @@ export type Contact = {
     /** The contact's latest chat. */
     chat?: { id: string; state: 'needs_reply' | 'waiting' | 'snoozed' | 'resolved'; window_expires_at: string | null } | null;
     contact_permission?: { via: PermissionVia; via_label: string; note: string | null; by: string | null; by_name: string | null; at: string } | null;
+    /** The active deal (pinned in the latest chat if open, else the open deal updated last) and how many more are open. */
+    deal?: {
+        id: string;
+        title: string | null;
+        stage: { id: string; name: string; color: StageColor | null; group: StageGroup } | null;
+        more_open: number;
+    } | null;
+    /** When the last Won deal entered Won: "Returning customer". */
+    last_won_at?: string | null;
+    next_follow_up?: { id: string; title: string; due_at: string } | null;
 };
 
 export type LifecycleKey = 'subscriber' | 'lead' | 'opportunity' | 'customer' | 'other';
@@ -896,7 +906,15 @@ export type Enquiry = {
 
 export type EnquiryBoard = {
     stages: (CrmStage & { enquiries: Enquiry[]; count: number; value: number })[];
-    stats: { open_value: number; open_count: number; open_valued: number; won_marked_30d: number; paid_verified_30d: number; open_without_next_step: number };
+    stats: {
+        open_value: number;
+        open_count: number;
+        open_valued: number;
+        won_marked_30d: number;
+        paid_verified_30d: number;
+        open_without_next_step: number;
+        lost_30d?: { count: number; reasons: { reason: string; count: number }[] };
+    };
     truncated: boolean;
 };
 
@@ -1109,12 +1127,23 @@ export type ContactFieldsAllowance = {
 };
 
 /** One condition of a segment. `field` is a built-in name or `attr:<custom field key>`. */
-export type SegmentRule = { field: string; op: string; value?: string | number };
+export type SegmentRule = { field: string; op: string; value?: string | number | string[]; days?: number };
 
 export type SegmentCounts = { matched: number; eligible_marketing: number; eligible_utility: number };
 
 /** A saved rule, not a stored list: who matches is worked out whenever it is used. */
-export type Segment = { id: string; name: string; match: 'all' | 'any'; rules: SegmentRule[]; updated_at: string | null; counts?: SegmentCounts };
+export type Segment = {
+    id: string;
+    name: string;
+    match: 'all' | 'any';
+    rules: SegmentRule[];
+    updated_at: string | null;
+    created_at?: string | null;
+    created_by?: string | null;
+    last_used_at?: string | null;
+    scheduled_at?: string | null;
+    counts?: SegmentCounts;
+};
 
 export type ImportResult = { created: number; updated: number; skipped: number; total: number; errors: { row: number; message: string }[] };
 
@@ -1942,7 +1971,17 @@ export type InboxHealth = {
     sales: { open: number; open_with_next_step: number; open_value: number; open_valued: number };
 };
 
-export type ContactFunnel = { all: number; subscriber: number; lead: number; opportunity: number; customer: number; other: number; duplicates: number };
+export type ContactFunnel = {
+    all: number;
+    subscriber: number;
+    lead: number;
+    opportunity: number;
+    customer: number;
+    other: number;
+    duplicates: number;
+    open_deals?: number;
+    open_follow_ups?: number;
+};
 
 export type CrmSync = {
     provider: 'none' | 'hubspot';

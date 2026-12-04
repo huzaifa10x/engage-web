@@ -9,7 +9,8 @@ import { Logo, LogoMark } from '@/components/brand/logo';
 import { useStored } from '@/hooks/use-stored';
 import { cn } from '@/lib/utils';
 
-import { isVisible, NAV, type NavItem, roleAllows } from './nav';
+import { isVisible, NAV, type NavItem, roleAllows, sectionOf } from './nav';
+import { navMatcher } from './nav-match';
 import { useSession } from './session';
 
 /** "Growth Hub:1,Analytics:0" — groups the person opened or closed; the rest follow the current page. */
@@ -29,7 +30,7 @@ function parseGroups(raw: string): Record<string, boolean> {
  * The app's main menu. `rail`: icons only (64px), for sections with a menu of their own (Chatbots &
  * Flows), so the section's submenu stays open beside it with room for the work.
  */
-/** The menu with the page's query string, so /contacts and /contacts?tab=deals highlight apart. */
+/** The menu with the page's query string, so links to tabs of one page highlight apart. */
 export function Sidebar(props: { onNavigate?: () => void; rail?: boolean }) {
     return (
         <Suspense fallback={<SidebarMenu {...props} search="" />}>
@@ -61,20 +62,18 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                 .map(([k, v]) => `${k}:${v ? 1 : 0}`)
                 .join(','),
         );
-    // A link with a query (/contacts?tab=deals) matches only that query; a plain link on the same page
-    // (/contacts, /settings) only when no other link of that page claims the current query.
-    const current = new URLSearchParams(search);
     const allHrefs = NAV.flatMap((sec) => sec.items.map((i) => i.href)).filter((h): h is string => !!h);
-    const matches = (h?: string): boolean => {
-        if (!h) return false;
-        const [b, q] = h.split('?');
-        if (q) return pathname === b && [...new URLSearchParams(q)].every(([k, v]) => current.get(k) === v);
-        if (pathname === b) return !allHrefs.some((o): boolean => o !== h && o.startsWith(`${b}?`) && matches(o));
-        return (
-            pathname.startsWith(`${b}/`) &&
-            !allHrefs.some((o) => o !== h && !o.includes('?') && o.startsWith(`${b}/`) && (pathname === o || pathname.startsWith(`${o}/`)))
-        );
-    };
+    const matchLink = navMatcher(pathname, search, allHrefs);
+    // Contacts & CRM and Settings stay highlighted on every page of their section.
+    const section = sectionOf(pathname);
+    const opensOf = new Map(
+        NAV.flatMap((sec) => sec.items)
+            .filter((i) => i.opens)
+            .map((i) => [i.href, i.opens]),
+    );
+    const matches = (h?: string): boolean => (h && opensOf.has(h) ? opensOf.get(h) === section : section === null && matchLink(h));
+
+    const settingsItem = NAV.flatMap((sec) => sec.items).find((i) => i.opens === 'settings' && (!i.permission || can(i.permission)) && roleAllows(i, roleKey));
 
     if (rail) {
         const growth = me.growth?.tier === 'full';
@@ -90,6 +89,7 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                         const items = section.items.filter(
                             (i) =>
                                 i.href &&
+                                i.opens !== 'settings' &&
                                 !i.heading &&
                                 isVisible(i) &&
                                 (!i.permission || can(i.permission)) &&
@@ -106,7 +106,6 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                                 aria-label={section.title}
                             >
                                 {items.map((item) => {
-                                    const Icon = item.icon;
                                     const deeper = items.some(
                                         (o) =>
                                             o !== item &&
@@ -115,23 +114,11 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                                             matches(o.href) &&
                                             o.href.startsWith(item.href ?? ''),
                                     );
-                                    const active = matches(item.href) && !deeper && item.label !== 'Billing';
+                                    const active = matches(item.href) && !deeper;
 
                                     return (
                                         <li key={item.label}>
-                                            <Link
-                                                href={item.href!}
-                                                onClick={onNavigate}
-                                                aria-current={active ? 'page' : undefined}
-                                                aria-label={item.label}
-                                                title={item.label}
-                                                className={cn(
-                                                    'mx-auto flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-sidebar-2 hover:text-white',
-                                                    active && 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
-                                                )}
-                                            >
-                                                <Icon className="size-[18px]" />
-                                            </Link>
+                                            <RailLink item={item} active={active} onNavigate={onNavigate} />
                                         </li>
                                     );
                                 })}
@@ -139,6 +126,12 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                         );
                     })}
                 </div>
+                {/* Settings at the foot of the rail (prototype). */}
+                {settingsItem && (
+                    <div className="pb-3">
+                        <RailLink item={settingsItem} active={section === 'settings'} onNavigate={onNavigate} />
+                    </div>
+                )}
             </nav>
         );
     }
@@ -221,7 +214,7 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                                             matches(o.href) &&
                                             o.href.startsWith(item.href ?? ''),
                                     );
-                                    const active = matches(item.href) && !deeper && !(item.label === 'Billing');
+                                    const active = matches(item.href) && !deeper;
 
                                     if (item.heading) {
                                         // A group label: the whole row folds and unfolds its sub-items.
@@ -312,5 +305,25 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                 {me.entitlements?.plan?.name ? `${me.entitlements.plan.name} plan` : '—'}
             </div>
         </nav>
+    );
+}
+
+function RailLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate?: () => void }) {
+    const Icon = item.icon;
+
+    return (
+        <Link
+            href={item.href!}
+            onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            aria-label={item.label}
+            title={item.label}
+            className={cn(
+                'mx-auto flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-sidebar-2 hover:text-white',
+                active && 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
+            )}
+        >
+            <Icon className="size-[18px]" />
+        </Link>
     );
 }

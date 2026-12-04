@@ -9,7 +9,8 @@ import { toast } from 'sonner';
 
 import { Forbidden } from '@/components/app/page-header';
 import { useSession } from '@/components/app/session';
-import { BottomSheet, LargeTitle, Segmented } from '@/components/mobile/kit';
+import { FollowUpsScreen } from '@/components/crm/followups-screen';
+import { BottomSheet, LargeTitle, Segmented, usePhone } from '@/components/mobile/kit';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { api, errorMessage } from '@/lib/api';
@@ -268,10 +269,19 @@ function EditStep({ step, onSave, onDelete }: { step: Row; onSave: (body: Record
     );
 }
 
+/** Follow-ups: the prototype's list on a computer, the phone list unchanged. */
+function FollowUpsArea() {
+    const phone = usePhone();
+    const { can } = useSession();
+    if (phone) return <FollowUps />;
+
+    return can(P.ContactsView) ? <FollowUpsScreen /> : <Forbidden />;
+}
+
 export default function NextStepsPage() {
     return (
         <Suspense>
-            <FollowUps />
+            <FollowUpsArea />
         </Suspense>
     );
 }

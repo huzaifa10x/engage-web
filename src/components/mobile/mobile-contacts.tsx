@@ -48,7 +48,7 @@ export function MobileContacts({ view }: { view: View }) {
             >
                 <Segmented
                     value={view}
-                    onChange={(v) => router.replace(v === 'pipeline' ? '/contacts?tab=deals' : '/contacts', { scroll: false })}
+                    onChange={(v) => router.replace(v === 'pipeline' ? '/pipeline' : '/contacts', { scroll: false })}
                     options={[
                         ['people', 'People'],
                         ['pipeline', 'Pipeline'],

@@ -14,7 +14,8 @@ import {
     PlusIcon,
     Trash2Icon,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { EmptyState, Forbidden, PageHeader } from '@/components/app/page-header';
@@ -40,14 +41,23 @@ const when = (c: Campaign) =>
         ? `Starts ${new Date(c.scheduled_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`
         : relative(c.started_at ?? c.created_at);
 
-export default function CampaignsPage() {
+function Campaigns() {
     const { can } = useSession();
     const qc = useQueryClient();
     const allowed = can(P.CampaignsView);
     // The number chosen in the top bar filters the list (CN-02).
     const [numberId] = useSelectedNumber();
     const campaigns = useCampaigns(allowed, numberId);
+    // Segments › Send campaign opens a new campaign to that segment (?segment=…).
+    const [segmentParam, setSegmentParam] = useState<string | null>(null);
     const [editing, setEditing] = useState<Campaign | null | undefined>(undefined); // undefined = closed, null = new
+    const askedSegment = useSearchParams().get('segment');
+    const [seenSegment, setSeenSegment] = useState<string | null>(null);
+    if (askedSegment && askedSegment !== seenSegment) {
+        setSeenSegment(askedSegment);
+        setSegmentParam(askedSegment);
+        setEditing(null);
+    }
     const [viewingId, setViewingId] = useState<string | null>(null);
 
     const rows = campaigns.data ?? [];
@@ -238,8 +248,17 @@ export default function CampaignsPage() {
                 onOpenChange={(o) => !o && setEditing(undefined)}
                 campaign={editing ?? null}
                 canSend={can(P.CampaignsSend)}
+                segment={segmentParam}
             />
             <CampaignDetailDialog campaign={viewing} canSend={can(P.CampaignsSend)} onOpenChange={(o) => !o && setViewingId(null)} />
         </div>
+    );
+}
+
+export default function CampaignsPage() {
+    return (
+        <Suspense>
+            <Campaigns />
+        </Suspense>
     );
 }

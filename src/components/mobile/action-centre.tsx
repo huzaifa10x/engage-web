@@ -74,7 +74,7 @@ export function ActionCentre({ s }: { s: DashboardSummary | undefined }) {
                 ]
               : [
                     { label: 'New enquiries yesterday', value: shown(w?.new_enquiries.at(-2)), href: '/insights' },
-                    { label: 'Open deals', value: shown(a?.open_deals), href: '/contacts?tab=deals' },
+                    { label: 'Open deals', value: shown(a?.open_deals), href: '/pipeline' },
                     {
                         label: 'Answered on time · 7 days',
                         value: w?.on_time_pct === null || w?.on_time_pct === undefined ? '—' : `${w.on_time_pct}%`,

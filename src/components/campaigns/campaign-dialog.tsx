@@ -90,7 +90,10 @@ export function CampaignDialog({
     onOpenChange,
     campaign,
     canSend,
+    segment,
 }: {
+    /** A new campaign to a segment (Segments › Send campaign). */
+    segment?: string | null;
     open: boolean;
     onOpenChange: (o: boolean) => void;
     campaign?: Campaign | null;
@@ -134,7 +137,7 @@ export function CampaignDialog({
         setNotes(campaign?.notes ?? '');
         setObjective(campaign?.objective ?? null);
         setNumberId(campaign?.phone_number?.id ?? null);
-        setSegmentId(campaign?.segment_id ?? null);
+        setSegmentId(campaign?.segment_id ?? segment ?? null);
         setTag(campaign?.audience_tag ?? null);
         setFieldFilter(campaign?.audience_filter ?? null);
         setSelection(emptySelection);
