@@ -16,9 +16,21 @@ export function isInstalledApp(): boolean {
     }
 }
 
-/** The installed app's device key (created on first use); null in a browser tab. */
+/** A phone or tablet (touch first). An app installed on a computer is not "the phone". */
+function isTouchDevice(): boolean {
+    try {
+        return navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The installed app's device key (created on first use); null in a browser tab and in an app
+ * installed on a computer, so the computer and the phone never sign each other out.
+ */
 export function appDeviceId(): string | null {
-    if (!isInstalledApp()) return null;
+    if (!isInstalledApp() || !isTouchDevice()) return null;
     try {
         let id = localStorage.getItem(KEY);
         if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
