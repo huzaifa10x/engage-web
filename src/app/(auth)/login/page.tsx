@@ -53,7 +53,7 @@ function LoginForm() {
     const codeOnly = choice ? choice === 'code' : phone;
     const setCodeOnly = (on: boolean) => setChoice(on ? 'code' : 'password');
     const [sending, setSending] = useState(false);
-    // The installed app stays signed in for 90 days, so "remember this device" does not apply there.
+    // The installed app stays signed in until the person signs out, so "remember this device" does not apply there.
     const app = useMediaQuery('(display-mode: standalone)');
     const moved = params.get('reason') === 'app_moved';
 
@@ -143,7 +143,7 @@ function LoginForm() {
                 </p>
                 {app ? (
                     <p className="mt-6 text-[12.5px] text-muted-foreground">
-                        This app stays signed in for 90 days on this phone. Signing in to the app on another phone signs it out here.
+                        This app stays signed in on this phone until you sign out. Signing in to the app on another phone signs it out here.
                     </p>
                 ) : (
                     <>
@@ -156,12 +156,12 @@ function LoginForm() {
                                 )}
                             />
                             <Label htmlFor="remember_device_code" className="font-normal text-muted-foreground">
-                                Remember this device for 30 days
+                                Remember this device
                             </Label>
                         </div>
                         <p className="mt-2 text-[12.5px] text-muted-foreground">
                             {rememberDevice
-                                ? 'After you verify, this browser signs in without a code for 30 days. Only tick this on your own device.'
+                                ? 'After you verify, this browser stays signed in until you sign out. Only tick this on your own device.'
                                 : 'After you verify, this browser stays signed in for 24 hours without asking for another code.'}
                         </p>
                     </>
@@ -219,7 +219,7 @@ function LoginForm() {
                                     )}
                                 />
                                 <Label htmlFor="remember_device" className="font-normal text-muted-foreground">
-                                    Remember this device for 30 days
+                                    Remember this device
                                 </Label>
                             </div>
                         )}

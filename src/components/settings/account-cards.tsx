@@ -34,7 +34,6 @@ export type EmailPreference = {
 
 type RememberedDevices = {
     enabled: boolean;
-    remember_days: number;
     this_device: { remembered: boolean; until: string | null };
     forgotten_at: string | null;
 };
@@ -142,8 +141,8 @@ export function RememberedDevicesCard() {
             <CardHeader>
                 <CardTitle>Remembered devices</CardTitle>
                 <CardDescription>
-                    When you tick “Remember this device for {devices.data?.remember_days ?? 30} days” at sign-in, that browser signs in without an emailed code
-                    until the time is up. Resetting your password also forgets every device.
+                    When you tick “Remember this device” at sign-in, that browser stays signed in until you sign out, with no emailed code. Resetting your
+                    password also forgets every device.
                 </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap items-center justify-between gap-3" data-testid="remembered-devices">
@@ -151,13 +150,7 @@ export function RememberedDevicesCard() {
                     <Skeleton className="h-6 w-64" />
                 ) : (
                     <p className="text-[13.5px]">
-                        {here?.remembered && here.until ? (
-                            <>
-                                This browser is remembered until <span className="font-semibold">{date(here.until)}</span>.
-                            </>
-                        ) : (
-                            'This browser is not remembered.'
-                        )}
+                        {here?.remembered ? 'This browser is remembered: it stays signed in until you sign out.' : 'This browser is not remembered.'}
                         {devices.data?.forgotten_at && (
                             <span className="block text-[12.5px] text-muted-foreground">Devices last forgotten {date(devices.data.forgotten_at)}.</span>
                         )}

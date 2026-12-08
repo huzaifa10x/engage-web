@@ -1,6 +1,6 @@
 /**
  * The installed phone app (mobile brief): opened from the home screen, it identifies itself with its
- * own random device key, kept in the app's storage. The server keeps the app signed in for 90 days on
+ * own random device key, kept in the app's storage. The server keeps the app signed in until the person signs out, on
  * one phone at a time; uninstalling removes the key, so a fresh install signs in again.
  */
 
