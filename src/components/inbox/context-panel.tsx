@@ -1,5 +1,6 @@
 'use client';
 
+import { IdentityLine, PHONE_SOURCE_LABEL, phoneHidden, PhoneHidden, TechnicalIds } from '@/components/contacts/phone-hidden';
 import { assignmentText } from '@/lib/assignment';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, ChevronRightIcon, ExternalLinkIcon, PencilIcon, PhoneIcon, PlusIcon, TriangleAlertIcon, TrophyIcon, XIcon } from 'lucide-react';
@@ -247,7 +248,7 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
                         {c.assigned_name && c.assigned_name !== contact.owner?.name ? ` · Assigned to ${c.assigned_name}` : ''}
                     </span>
                     <span className="block truncate text-[13px] text-muted-foreground">
-                        {contact.phone ? fmtPhone(contact.phone) : contact.username ? `@${contact.username} · number hidden` : 'Number hidden by customer'}
+                        <IdentityLine contact={contact} fallback="No phone" />
                     </span>
                     {!saved && (
                         <span className="block text-[11px] text-warn">
@@ -285,9 +286,12 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
                 <Kv k="Email" v={contact.email ?? <span className="text-faint">Not set</span>} />
                 <Kv k="Original source" v={contactSource(contact.source, contact.source_detail)} />
                 <Kv k="engageX ID" v={<span className="font-mono text-[11px]">{engageId(contact.id)}</span>} />
-                <Kv k="WhatsApp user ID" v={<span className="font-mono text-[11px]">{contact.bsuid ?? '—'}</span>} />
-                <Kv k="Phone" v={contact.phone ? fmtPhone(contact.phone) : <span className="text-faint">Hidden by customer</span>} />
+                <Kv
+                    k="Phone"
+                    v={contact.phone ? fmtPhone(contact.phone) : phoneHidden(contact) ? <PhoneHidden /> : <span className="text-faint">Not set</span>}
+                />
                 {contact.username && <Kv k="WhatsApp username" v={`@${contact.username}`} />}
+                {contact.phone && contact.phone_source && <Kv k="Phone source" v={PHONE_SOURCE_LABEL[contact.phone_source] ?? contact.phone_source} />}
                 <Kv k="Via" v={c.phone_number?.verified_name ?? c.phone_number?.display_phone_number ?? '—'} />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                     {can(P.ContactsUpdate) && (
@@ -304,6 +308,7 @@ function PanelBody({ c, now, onClose }: { c: Conversation; now: number; onClose:
                 <div className="-mx-4 mt-2">
                     <SourceSection contact={contact} />
                 </div>
+                <TechnicalIds ids={contact.technical_ids} />
             </Section>
 
             {can(P.ContactsView) && <SalesCard c={c} now={now} owners={(assignees.data ?? []).filter((a) => a.can_access)} />}

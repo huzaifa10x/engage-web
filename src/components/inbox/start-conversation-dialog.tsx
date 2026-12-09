@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { errorMessage } from '@/lib/api';
 import { newId } from '@/lib/id';
+import { IdentityLine } from '@/components/contacts/phone-hidden';
 import { dur, engageId, fmtDay, fmtPhone, PERMISSION_VIA, validName, windowLeft, withCountryCode } from '@/lib/inbox';
 import { keys, startConversation, type StartPayload, useContact, usePhoneNumbers, useStartSearch, useTemplates } from '@/lib/queries';
 import type { LifecycleKey, MessageTemplate, PermissionVia, StartCandidate } from '@/lib/types';
@@ -39,6 +40,13 @@ const looksNum = (q: string) => digitsOf(q).length >= 7 && !/[a-z@]/i.test(q);
 /** What choosing a search result does, in the words shown on the row. */
 function actionOf(c: StartCandidate, now: number): { k: 'none' | 'open' | 'tpl' | 'start'; l: string; why: string } {
     if (c.action === 'no_phone') return { k: 'none', l: 'No phone number', why: 'Add a number in Contacts & CRM first' };
+    // Usernames: a WhatsApp user ID belongs to one business portfolio; this number is in another.
+    if (c.action === 'other_portfolio')
+        return {
+            k: 'none',
+            l: 'Another business portfolio',
+            why: 'This customer is only known by WhatsApp username on another portfolio · add their phone number',
+        };
     if (c.conversation && (c.conversation.window_open || windowLeft(c.conversation.window_expires_at, now) > 0))
         return {
             k: 'open',
@@ -232,7 +240,15 @@ export function StartConversationDialog({
                                                 {c.display_name}
                                             </b>
                                             <small className="text-[13px] text-muted-foreground">
-                                                {c.phone ? fmtPhone(c.phone) : 'Number hidden'}
+                                                <IdentityLine
+                                                    contact={{
+                                                        phone: c.phone,
+                                                        username: c.username ?? null,
+                                                        phone_known: c.phone_known,
+                                                        reachable: c.action !== 'no_phone',
+                                                    }}
+                                                    fallback="No phone number"
+                                                />
                                                 {c.company ? ` · ${c.company}` : ''}
                                                 {c.owner && !c.owner.is_me ? ` · Owned by ${c.owner.name.split(' ')[0]}` : ''}
                                             </small>
@@ -513,7 +529,12 @@ function StartForm({
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
                             readOnly={!!pre}
-                            placeholder="050 123 4567 or +971 50 123 4567"
+                            // Usernames: a customer known only by @username is still messaged (through their WhatsApp user ID).
+                            placeholder={
+                                pre
+                                    ? `${pre.username ? `@${pre.username} · ` : ''}Phone hidden · you can still message them`
+                                    : '050 123 4567 or +971 50 123 4567'
+                            }
                             inputMode="tel"
                             className={errClass('phone')}
                         />

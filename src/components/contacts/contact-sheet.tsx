@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
+import { IdentityLine } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -28,8 +29,8 @@ export function ContactSheetHeader({ contact }: { contact: Contact }) {
             <div className="min-w-0 flex-1">
                 <SheetTitle className="truncate">{contact.display_name}</SheetTitle>
                 <SheetDescription className="truncate">
-                    {contact.phone ?? (contact.username ? `@${contact.username}` : 'WhatsApp user')}
-                    {contact.email ? ` · ${contact.email}` : ''}
+                    <IdentityLine contact={contact} fallback={contact.email ?? '—'} />
+                    {contact.email && (contact.phone || contact.username) ? ` · ${contact.email}` : ''}
                 </SheetDescription>
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <StageBadge stage={contact.stage} />

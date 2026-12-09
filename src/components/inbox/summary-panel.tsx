@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { IdentityLine, PHONE_SOURCE_LABEL, phoneHidden, PhoneHidden, TechnicalIds } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { CloseEnquiryDialog, EnquiryEditDialog, invalidateEnquiry, useMoveEnquiry } from '@/components/contacts/enquiry-card';
 import { RecordConsentDialog } from '@/components/contacts/record-consent-dialog';
@@ -158,8 +159,7 @@ function Who({ c, now }: { c: Conversation; now: number }) {
                     )}
                 </b>
                 <span className="block text-[12.5px] text-muted-foreground">
-                    {contact.phone ? fmtPhone(contact.phone) : contact.username ? `@${contact.username}` : 'Number hidden'} · Contact owner{' '}
-                    {contact.owner?.name ?? 'none'}
+                    <IdentityLine contact={contact} fallback="No phone" /> · Contact owner {contact.owner?.name ?? 'none'}
                 </span>
                 {!saved && contact.profile_name && (
                     <span className="block text-[12px] text-muted-foreground">
@@ -568,8 +568,11 @@ function ContactTab({ c }: { c: Conversation }) {
                         </Lnk>
                     )}
                 </h4>
-                <Row k="Phone">{contact.phone ? fmtPhone(contact.phone) : <span className="text-muted-foreground">Hidden by customer</span>}</Row>
+                <Row k="Phone">
+                    {contact.phone ? fmtPhone(contact.phone) : phoneHidden(contact) ? <PhoneHidden /> : <span className="text-muted-foreground">Not set</span>}
+                </Row>
                 {contact.username && <Row k="WhatsApp username">@{contact.username}</Row>}
+                {contact.phone && contact.phone_source && <Row k="Phone source">{PHONE_SOURCE_LABEL[contact.phone_source] ?? contact.phone_source}</Row>}
                 <Row k="WhatsApp number">{c.phone_number?.verified_name ?? c.phone_number?.display_phone_number ?? '—'}</Row>
                 <Row k="Source">{contactSource(contact.source, contact.source_detail)}</Row>
                 <Row k="Chat assigned to">{c.assigned_name ?? 'Unassigned'}</Row>
@@ -605,6 +608,7 @@ function ContactTab({ c }: { c: Conversation }) {
                         )}
                     </Row>
                 )}
+                <TechnicalIds ids={contact.technical_ids} />
             </section>
 
             <section>

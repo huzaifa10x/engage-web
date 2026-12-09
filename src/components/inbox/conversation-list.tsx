@@ -888,6 +888,7 @@ function QueueCard({
                     <span className="flex items-center gap-1.5">
                         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold" dir="auto">
                             {name}
+                            <Handle contact={c.contact} />
                         </span>
                         {c.handler === 'bot' && <BotIcon className="size-[15px] shrink-0 text-info" aria-label="A chatbot is answering" />}
                         {unread && <span className="size-2 shrink-0 rounded-full bg-[#25a55f]" title="Unread" aria-label="Unread" />}
@@ -1264,6 +1265,7 @@ function DeskRow({ c, now, selected, onSelect }: { c: Conversation; now: number;
                     <span className="flex items-baseline gap-1.5">
                         <b className={cn('min-w-0 flex-1 truncate text-[14px]', unread ? 'font-bold' : 'font-semibold')} dir="auto">
                             {name}
+                            <Handle contact={c.contact} />
                         </b>
                         {c.handler === 'bot' && <BotIcon className="size-[14px] shrink-0 self-center text-info" aria-label="A chatbot is answering" />}
                         <span className="shrink-0 text-[12px] text-muted-foreground tabular-nums">{fmtListTime(c.last_message_at, now)}</span>
@@ -1319,4 +1321,12 @@ function DeskRow({ c, now, selected, onSelect }: { c: Conversation; now: number;
             </button>
         </li>
     );
+}
+
+/** The customer's @username beside the name, unless the name already is the username. */
+function Handle({ contact }: { contact?: { display_name: string; username?: string | null } | null }) {
+    const u = contact?.username;
+    if (!u || contact.display_name === `@${u}`) return null;
+
+    return <span className="ml-1 text-[12px] font-normal text-muted-foreground">@{u}</span>;
 }

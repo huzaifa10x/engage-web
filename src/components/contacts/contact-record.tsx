@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
+import { TechnicalIds } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { ContactTimeline, describe, type TimelineEntry } from '@/components/contacts/contact-timeline';
 import { Chip, useNow } from '@/components/inbox/conversation-list';
@@ -155,7 +156,7 @@ function useRecordActions(c: Contact) {
     const current = deals.find((d) => d.current) ?? null;
     const openChat = () => c.chat && router.push(`/inbox?c=${c.chat.id}`);
     const startChat = () => {
-        if (!c.phone && !c.wa_id && !c.bsuid) return void toast.error('Add a WhatsApp phone number first');
+        if (!c.phone && !c.wa_id && c.reachable === false) return void toast.error('Add a WhatsApp phone number first');
         router.push(`/inbox?start=${c.id}`);
     };
     const dialogs = (
@@ -531,7 +532,8 @@ export function FullRecord({ contact: c, onReview }: { contact: Contact; onRevie
                     <RBox title="Sync">
                         <Kv k="Status" v={<Chip tone={sync.tone === 'warn' ? 'warn' : sync.tone === 'good' ? 'good' : 'grey'}>{sync.label}</Chip>} />
                         <Kv k="HubSpot contact ID" v={<span className="text-muted-foreground">—</span>} />
-                        <Kv k="Matched by" v={c.bsuid ? 'WhatsApp user ID' : c.phone ? 'Phone' : 'Email'} />
+                        <Kv k="Matched by" v={c.technical_ids?.bsuid ? 'WhatsApp user ID' : c.phone ? 'Phone' : 'Email'} />
+                        <TechnicalIds ids={c.technical_ids} />
                     </RBox>
                 </div>
             </div>

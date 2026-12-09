@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { IdentityLine, PHONE_SOURCE_LABEL, phoneHidden, PhoneHidden, TechnicalIds } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { describe, type TimelineEntry } from '@/components/contacts/contact-timeline';
 import { useDeals } from '@/components/contacts/contact-record';
@@ -168,7 +169,7 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
                             {c.display_name}
                         </h1>
                         <p className="mt-0.5 flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
-                            {c.phone ? fmtPhone(c.phone) : c.email || 'No number'} · <DealStatus contact={c} /> · Source:{' '}
+                            <IdentityLine contact={c} fallback={c.email || 'No number'} /> · <DealStatus contact={c} /> · Source:{' '}
                             {contactSource(c.source, c.source_detail)}
                         </p>
                     </div>
@@ -196,7 +197,7 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
                         </Btn>
                     ) : (
                         can(P.InboxReply) &&
-                        (c.phone || c.wa_id || c.bsuid) && (
+                        (c.phone || c.wa_id || c.reachable) && (
                             <Btn primary onClick={() => router.push(`/inbox?start=${c.id}`)}>
                                 Start chat
                             </Btn>
@@ -337,7 +338,9 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
                                     c.display_name
                                 )}
                             </Kv>
-                            <Kv k="Phone">{c.phone ? fmtPhone(c.phone) : '—'}</Kv>
+                            <Kv k="Phone">{c.phone ? fmtPhone(c.phone) : phoneHidden(c) ? <PhoneHidden /> : '—'}</Kv>
+                            {c.username && <Kv k="WhatsApp username">@{c.username}</Kv>}
+                            {c.phone && c.phone_source && <Kv k="Phone source">{PHONE_SOURCE_LABEL[c.phone_source] ?? c.phone_source}</Kv>}
                             {number && <Kv k="WhatsApp number">{number}</Kv>}
                             {c.email && (
                                 <Kv k="Email">
@@ -350,6 +353,7 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
                             )}
                             <Kv k="Source">{contactSource(c.source, c.source_detail)}</Kv>
                         </div>
+                        <TechnicalIds ids={c.technical_ids} />
                     </Box>
 
                     {groups.map((g, i) => (

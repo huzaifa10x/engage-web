@@ -5,6 +5,7 @@ import { FlagIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { phoneHidden, PhoneHidden, TechnicalIds } from '@/components/contacts/phone-hidden';
 import { FormError } from '@/components/app/field';
 import { invalidateEnquiry, money } from '@/components/contacts/enquiry-card';
 import { Button } from '@/components/ui/button';
@@ -519,8 +520,9 @@ export function EditContactDialog({ contact, open, onOpenChange }: { contact: Co
                         </span>
                         <div className="grid gap-0.5 rounded-lg border bg-muted/40 px-3 py-2 text-[12px] font-normal">
                             <Kv k="engageX ID" v={<span className="font-mono">{engageId(contact.id)}</span>} />
-                            <Kv k="WhatsApp user ID" v={<span className="font-mono">{contact.bsuid ?? '—'}</span>} />
-                            <Kv k="Phone" v={contact.phone ? fmtPhone(contact.phone) : 'Hidden by customer'} />
+                            <Kv k="Phone" v={contact.phone ? fmtPhone(contact.phone) : phoneHidden(contact) ? <PhoneHidden /> : 'Not set'} />
+                            {contact.username && <Kv k="WhatsApp username" v={`@${contact.username}`} />}
+                            <TechnicalIds ids={contact.technical_ids} />
                         </div>
                         <span className="text-[11px] font-normal text-muted-foreground">
                             Messages match this contact by WhatsApp user ID first, then phone, so it still works if the customer hides their number.

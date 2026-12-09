@@ -107,6 +107,12 @@ function describeOnly(e: TimelineEntry): string {
             return `Source confirmed: ${s(d.source_label)}`;
         case 'contact.created':
             return 'Contact added';
+        // Usernames and BSUID: WhatsApp told us the customer moved to a new number / user ID.
+        case 'contact.number_changed':
+            return s(d.note) || 'Customer changed their WhatsApp number';
+        // They tapped "Share phone number" after "Ask for phone number".
+        case 'contact.phone_shared':
+            return s(d.note) || 'Customer shared their phone number';
         case 'tag.added':
             return `Tag “${s(d.tag)}” added`;
         case 'tag.removed':

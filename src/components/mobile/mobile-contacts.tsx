@@ -4,6 +4,7 @@ import { PlusIcon, SearchIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useState } from 'react';
 
+import { phoneHidden } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { useOpenContact } from '@/components/contacts/contact-sheet';
 import { MobileBoard } from '@/components/contacts/enquiry-board';
@@ -98,7 +99,10 @@ function People() {
                 {rows.map((c, i) => {
                     const l = letterOf(c.display_name);
                     const heading = !q && (i === 0 || l !== letterOf(rows[i - 1]!.display_name));
-                    const sub = [c.phone ? fmtPhone(c.phone) : c.username ? `@${c.username}` : null, c.stage?.name ?? c.lifecycle?.label]
+                    const sub = [
+                        c.phone ? fmtPhone(c.phone) : phoneHidden(c) ? `${c.username ? `@${c.username} · ` : ''}Phone hidden` : null,
+                        c.stage?.name ?? c.lifecycle?.label,
+                    ]
                         .filter(Boolean)
                         .join(' · ');
 

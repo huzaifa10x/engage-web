@@ -32,6 +32,7 @@ import {
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { IdentityLine, PHONE_SOURCE_LABEL, phoneHidden, PhoneHidden, TechnicalIds } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { useOpenContact } from '@/components/contacts/contact-sheet';
 import { Button } from '@/components/ui/button';
@@ -765,7 +766,7 @@ export function Thread({
                                 {name}
                             </b>
                             <small className="block truncate text-[12px] text-muted-foreground max-md:hidden">
-                                {contact?.phone ? fmtPhone(contact.phone) : contact?.username ? `@${contact.username}` : 'Number hidden'} · WhatsApp
+                                {contact ? <IdentityLine contact={contact} fallback="No phone" /> : 'No phone'} · WhatsApp
                                 {c.phone_number ? ` · ${c.phone_number.verified_name ?? c.phone_number.display_phone_number}` : ''}
                             </small>
                             <small className="block truncate text-[12px] text-muted-foreground md:hidden">

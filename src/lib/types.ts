@@ -294,7 +294,15 @@ export type Contact = {
     wa_id: string | null;
     /** The number is masked for this teammate (Settings › Team › Roles). */
     phone_hidden?: boolean;
-    bsuid: string | null;
+    /** False when the customer uses a WhatsApp username and WhatsApp did not share their phone ("Phone hidden"). */
+    phone_known?: boolean;
+    /** Where the phone came from: whatsapp, import, manual, contact_request… */
+    phone_source?: string | null;
+    username_seen_at?: string | null;
+    /** A message can reach them (phone or WhatsApp user ID known). */
+    reachable?: boolean;
+    /** Contact and chat pages only: WhatsApp's user IDs (BSUID), for support. */
+    technical_ids?: { bsuid: string | null; parent_bsuid: string | null; previous_bsuids: string[] };
     email: string | null;
     attributes: Record<string, unknown>;
     tags: string[];
@@ -376,7 +384,10 @@ export type StartCandidate = {
     owner: { id: string; name: string; is_me: boolean } | null;
     conversation: { id: string; status: 'open' | 'closed'; window_expires_at: string | null; window_open: boolean } | null;
     has_permission: boolean;
-    action: 'open_chat' | 'send_template' | 'start_chat' | 'no_phone';
+    /** other_portfolio: only a WhatsApp user ID from another business portfolio is known; it can't be messaged from here. */
+    action: 'open_chat' | 'send_template' | 'start_chat' | 'no_phone' | 'other_portfolio';
+    phone_known?: boolean;
+    username?: string | null;
     last_inbound_at: string | null;
 };
 
@@ -395,7 +406,7 @@ export type Resolution = {
     reopen_how: 'customer' | 'agent' | 'flag' | 'message' | null;
     reopened_by: { id: string; name: string } | null;
     flag: { by: { id: string; name: string }; note: string; at: string } | null;
-    contact?: { id: string; display_name: string; last_inbound_at: string | null } | null;
+    contact?: { id: string; display_name: string; username?: string | null; last_inbound_at: string | null } | null;
     later_closures?: number;
 };
 
@@ -1320,7 +1331,18 @@ export type CampaignAudience = {
      * Why the others won't receive it (each counted once, under the first reason). Marketing: opted out,
      * stopped marketing in WhatsApp, weekly cap; every category: no WhatsApp number. Unknown consent receives marketing.
      */
-    excluded: { no_number: number; opted_out: number; stopped_marketing: number; frequency_cap: number; no_consent_record?: number; other_number?: number };
+    excluded: {
+        no_number: number;
+        opted_out: number;
+        stopped_marketing: number;
+        frequency_cap: number;
+        no_consent_record?: number;
+        other_number?: number;
+        needs_phone?: number;
+        other_portfolio?: number;
+    };
+    /** Who will receive it: with a known phone, or by WhatsApp username only. */
+    split?: { has_phone: number; username_only: number };
     category: string | null;
     reach_limit: number | null;
     reach_used: number;

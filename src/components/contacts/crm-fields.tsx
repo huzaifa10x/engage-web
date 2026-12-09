@@ -5,6 +5,7 @@ import { LockIcon, PencilIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { phoneHidden } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { ContactDialog } from '@/components/contacts/contact-dialog';
 import { formatFieldValue } from '@/components/contacts/field-filter';
@@ -119,21 +120,12 @@ export const CRM_FIELDS: CrmField[] = [
         dir: 'out',
         note: 'Permanent. Never changes, survives merges.',
     },
-    {
-        group: 'Identity',
-        key: 'waId',
-        label: 'WhatsApp user ID',
-        get: ({ contact: c }) => or(c.bsuid),
-        edit: null,
-        hubspot: '—',
-        dir: 'match',
-        note: 'Supplied by Meta. Used inside engageX to match messages to this contact; not sent to other systems.',
-    },
+    // The WhatsApp user ID (BSUID) is not a field: it shows only in the record's collapsed "Technical IDs".
     {
         group: 'Identity',
         key: 'phone',
         label: 'WhatsApp phone',
-        get: ({ contact: c }) => (c.phone ? fmtPhone(c.phone) : 'Hidden by customer'),
+        get: ({ contact: c }) => (c.phone ? fmtPhone(c.phone) : phoneHidden(c) ? 'Phone hidden' : '—'),
         edit: 'tel',
         hubspot: 'phone / mobilephone',
         dir: 'both',
@@ -419,7 +411,6 @@ export const DIR_LABEL: Record<Dir, string> = {
 
 const LOCKS: Record<string, string> = {
     cid: 'Permanent engageX ID. Never changes.',
-    waId: 'Supplied by Meta for matching messages. Read-only.',
     username: 'Supplied by Meta for matching messages. Read-only.',
     profileName: 'Comes from the customer’s WhatsApp profile. Save it as First/Last name if they confirm it.',
     phone: 'Comes from WhatsApp for this chat. Read-only.',
@@ -580,7 +571,7 @@ function FieldEditor({ f, contact: c, onDone }: { f: CrmField; contact: Contact;
         if (f.edit === 'email' && t && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t)) return setErr('Enter a valid email, or leave it empty');
         if (f.edit === 'tel' && t && (!t.startsWith('+') || t.replace(/\D/g, '').length < 8 || t.replace(/\D/g, '').length > 15))
             return setErr('Use international format, starting with +');
-        if ((f.edit === 'email' || f.edit === 'tel') && !t && !c.bsuid && !(f.edit === 'email' ? c.phone : c.email))
+        if ((f.edit === 'email' || f.edit === 'tel') && !t && !c.reachable && !(f.edit === 'email' ? c.phone : c.email))
             return setErr('A contact needs a phone, a WhatsApp ID or an email');
         if (t === initial.trim()) return onDone(false);
         const body: ContactRecordPatch =

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { phoneHidden } from '@/components/contacts/phone-hidden';
 import { useSession } from '@/components/app/session';
 import { ImportContactsDialog } from '@/components/contacts/import-dialog';
 import { NewContactDialog } from '@/components/contacts/new-contact-dialog';
@@ -223,7 +224,7 @@ export function ContactTable({ rows, loading, now, empty }: { rows: Contact[]; l
                                             {c.display_name}
                                         </b>
                                         <span className="block text-[12px] text-muted-foreground">
-                                            {c.phone ? fmtPhone(c.phone) : c.username ? `@${c.username}` : c.email || 'Hidden'}
+                                            {c.phone ? fmtPhone(c.phone) : phoneHidden(c) ? `${c.username ? `@${c.username} · ` : ''}Hidden` : c.email || '—'}
                                         </span>
                                     </span>
                                 </div>
