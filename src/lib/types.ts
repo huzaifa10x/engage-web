@@ -1144,7 +1144,7 @@ export type ContactFieldsAllowance = {
 /** One condition of a segment. `field` is a built-in name or `attr:<custom field key>`. */
 export type SegmentRule = { field: string; op: string; value?: string | number | string[]; days?: number };
 
-export type SegmentCounts = { matched: number; eligible_marketing: number; eligible_utility: number };
+export type SegmentCounts = { matched: number; eligible_marketing: number; eligible_utility: number; split?: { has_phone: number; username_only: number } };
 
 /** A saved rule, not a stored list: who matches is worked out whenever it is used. */
 export type Segment = {

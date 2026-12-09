@@ -14,7 +14,20 @@ import { fmtPhone } from '@/lib/inbox';
 import { P } from '@/lib/permissions';
 
 type ContactCard = { id: string; name: string | null; phone: string | null; email: string | null; created_at: string | null };
-type Review = { id: string; reason: 'invalid_number' | 'possible_duplicate'; detail: string | null; contact: ContactCard; other: ContactCard | null };
+/** phone_conflict: a WhatsApp username customer shared a phone that already belongs to a different contact. */
+const REASON: Record<Review['reason'], string> = {
+    invalid_number: 'Number can’t be converted',
+    possible_duplicate: 'Might be the same person',
+    phone_conflict: 'Same phone, different WhatsApp user: a manager should check',
+};
+
+type Review = {
+    id: string;
+    reason: 'invalid_number' | 'possible_duplicate' | 'phone_conflict';
+    detail: string | null;
+    contact: ContactCard;
+    other: ContactCard | null;
+};
 
 /**
  * Contacts to review, opened from Settings › Data (handoff VI.1, VIII.2). The phone clean-up merges
@@ -64,7 +77,7 @@ export default function ContactsToReviewPage() {
                     {reviews.data.map((r) => (
                         <li key={r.id}>
                             <Card className="gap-3 p-4 text-[13px]">
-                                <b className="font-semibold">{r.reason === 'invalid_number' ? 'Number can’t be converted' : 'Might be the same person'}</b>
+                                <b className="font-semibold">{REASON[r.reason] ?? 'Might be the same person'}</b>
                                 {r.detail && <span className="-mt-2 text-muted-foreground">{r.detail}</span>}
                                 <div className={r.other ? 'grid gap-2 sm:grid-cols-2' : ''}>
                                     {person(r.contact)}

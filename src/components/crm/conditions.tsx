@@ -138,6 +138,27 @@ export function useConditionDefs(): ConditionDef[] {
             options: [...owners.map((o): [string, string] => [o.id, o.name]), ['none', 'No owner']],
         },
         { field: 'source', label: 'Source', group: 'Contact', kind: 'multi', ops: IS, options: (sources ?? []).map((s) => [s.value, contactSource(s.value)]) },
+        // WhatsApp usernames: customers who hide their phone are still messaged by their WhatsApp user ID.
+        {
+            field: 'phone_known',
+            label: 'Phone number',
+            group: 'Contact',
+            kind: 'enum',
+            options: [
+                ['known', 'Known'],
+                ['hidden', 'Hidden (uses a WhatsApp username)'],
+            ],
+        },
+        {
+            field: 'has_username',
+            label: 'Has a WhatsApp username',
+            group: 'Contact',
+            kind: 'enum',
+            options: [
+                ['yes', 'Yes'],
+                ['no', 'No'],
+            ],
+        },
         ...fields.map(fieldDef),
     ];
 }

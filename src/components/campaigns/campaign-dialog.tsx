@@ -44,7 +44,7 @@ import {
     useTemplates,
 } from '@/lib/queries';
 import { downloadSampleCsv } from '@/lib/sample-csv';
-import type { Campaign, CampaignForm, CampaignObjective, CampaignPreview } from '@/lib/types';
+import type { Campaign, CampaignForm, CampaignObjective, CampaignAudience, CampaignPreview } from '@/lib/types';
 
 const ALL = '__all__';
 
@@ -476,6 +476,11 @@ export function CampaignDialog({
                                         one
                                     </li>
                                 )}
+                                {(a.excluded.other_portfolio ?? 0) > 0 && (
+                                    <li>
+                                        {(a.excluded.other_portfolio ?? 0).toLocaleString()} are known only by WhatsApp username in another business portfolio
+                                    </li>
+                                )}
                                 {a.excluded.no_number > 0 && <li>{a.excluded.no_number.toLocaleString()} have no WhatsApp number</li>}
                             </ul>
                             <p className="mt-1 text-[12.5px] text-muted-foreground">
@@ -499,10 +504,30 @@ export function CampaignDialog({
                                         <span className="text-muted-foreground">
                                             {' '}
                                             ({(a.matched - a.eligible).toLocaleString()} excluded:{' '}
-                                            {a.category === 'MARKETING' ? 'see the list above' : 'no WhatsApp number'})
+                                            {a.category === 'MARKETING' ? 'see the list above' : excludedText(a)})
                                         </span>
                                     )}
                                 </p>
+                                {/* WhatsApp usernames: who has a phone, who is reached by username only (their WhatsApp user ID). */}
+                                {a.split && a.split.username_only > 0 && (
+                                    <p className="text-muted-foreground">
+                                        {a.split.has_phone.toLocaleString()} with a phone number · {a.split.username_only.toLocaleString()} by WhatsApp username
+                                        only
+                                    </p>
+                                )}
+                                {(a.excluded.needs_phone ?? 0) > 0 && (
+                                    <p className="font-medium text-warn">
+                                        Needs a phone number: {(a.excluded.needs_phone ?? 0).toLocaleString()}{' '}
+                                        {a.excluded.needs_phone === 1 ? 'customer uses' : 'customers use'} a WhatsApp username and authentication templates need
+                                        a phone number. They’re left out.
+                                    </p>
+                                )}
+                                {(a.excluded.other_portfolio ?? 0) > 0 && a.category !== 'MARKETING' && (
+                                    <p className="font-medium text-warn">
+                                        {(a.excluded.other_portfolio ?? 0).toLocaleString()} known only by WhatsApp username in another business portfolio can’t
+                                        be reached from this number. They’re left out.
+                                    </p>
+                                )}
                                 {a.frequency_cap > 0 && (
                                     <p className="text-muted-foreground">
                                         Frequency cap: at most {a.frequency_cap} marketing message{a.frequency_cap === 1 ? '' : 's'} per contact per 7 days.
@@ -602,9 +627,9 @@ export function CampaignDialog({
                     {selection.template && selection.template.variables.body.length + selection.template.variables.header.length > 0 && (
                         <p className="-mt-2 rounded-md bg-muted px-3 py-2 text-[12.5px] text-muted-foreground">
                             Personalise a variable with a contact field: <code>{'{{first_name}}'}</code>, <code>{'{{name}}'}</code>, <code>{'{{phone}}'}</code>,{' '}
-                            <code>{'{{email}}'}</code> or a custom field like <code>{'{{attr.city}}'}</code>. Add a fallback after a bar, e.g.{' '}
-                            <code>{'{{first_name|there}}'}</code>. A contact with an empty value and no fallback is skipped — nobody ever receives a raw
-                            placeholder.
+                            <code>{'{{username}}'}</code>, <code>{'{{email}}'}</code> or a custom field like <code>{'{{attr.city}}'}</code>. Add a fallback
+                            after a bar, e.g. <code>{'{{first_name|there}}'}</code>. A contact with an empty value and no fallback is skipped — nobody ever
+                            receives a raw placeholder.
                         </p>
                     )}
                     {needsMedia && campaign?.media_id && !selection.media && (
@@ -731,6 +756,11 @@ export function CampaignDialog({
                                 <dt className="text-muted-foreground">Recipients</dt>
                                 <dd>
                                     <b className="font-semibold">{a.eligible.toLocaleString()}</b> of {a.matched.toLocaleString()} in the audience
+                                    {a.split && a.split.username_only > 0 && (
+                                        <span className="block text-[12.5px] text-muted-foreground">
+                                            {a.split.has_phone.toLocaleString()} has phone · {a.split.username_only.toLocaleString()} username only
+                                        </span>
+                                    )}
                                 </dd>
                                 {a.matched > a.eligible && (
                                     <>
@@ -742,6 +772,8 @@ export function CampaignDialog({
                                                 [a.excluded.frequency_cap, 'weekly cap reached'],
                                                 [a.excluded.no_consent_record ?? 0, 'no opt-in recorded'],
                                                 [a.excluded.other_number ?? 0, 'customers of another number'],
+                                                [a.excluded.needs_phone ?? 0, 'need a phone number'],
+                                                [a.excluded.other_portfolio ?? 0, 'another business portfolio'],
                                                 [a.excluded.no_number, 'no WhatsApp number'],
                                             ]
                                                 .filter(([n]) => (n as number) > 0)
@@ -780,5 +812,21 @@ export function CampaignDialog({
                 )}
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** Why people are left out of a non-marketing campaign, in words. */
+function excludedText(a: CampaignAudience): string {
+    return (
+        (
+            [
+                [a.excluded.needs_phone ?? 0, 'need a phone number'],
+                [a.excluded.other_portfolio ?? 0, 'another business portfolio'],
+                [a.excluded.no_number, 'no WhatsApp number'],
+            ] as [number, string][]
+        )
+            .filter(([n]) => n > 0)
+            .map(([n, why]) => `${n.toLocaleString()} ${why}`)
+            .join(' · ') || 'no WhatsApp number'
     );
 }

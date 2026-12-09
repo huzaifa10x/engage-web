@@ -595,6 +595,13 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
                             can get marketing
                         </span>
                     </div>
+                    {/* WhatsApp usernames: reachable with a phone, or by username only. */}
+                    {counts.data?.split && counts.data.split.username_only > 0 && (
+                        <p className="text-[12.5px] text-muted-foreground">
+                            {counts.data.split.has_phone.toLocaleString()} with a phone number · {counts.data.split.username_only.toLocaleString()} by WhatsApp
+                            username only (authentication templates need a phone number)
+                        </p>
+                    )}
                     {segment?.counts && counts.data && (joining.length > 0 || leaving.length > 0 || segment.counts.matched !== counts.data.matched) && (
                         <div className="flex flex-col gap-0.5 rounded-lg bg-background px-2.5 py-2 text-[12.5px] text-ink-2">
                             <span>

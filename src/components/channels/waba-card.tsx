@@ -21,6 +21,7 @@ import { MarketingMessagesPanel } from '@/components/channels/marketing-messages
 import { LinksPanel } from '@/components/channels/links-panel';
 import { ProfileChecklist } from '@/components/channels/profile-checklist';
 import { QualityPanel } from '@/components/channels/quality-panel';
+import { UsernameCard } from '@/components/channels/username-card';
 import { SyncProgress, syncSummary } from '@/components/channels/sync-progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,6 +54,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
     const [qualityOpen, setQualityOpen] = useState<string | null>(null);
     const [profileOpen, setProfileOpen] = useState<string | null>(null);
     const [linksOpen, setLinksOpen] = useState<string | null>(null);
+    const [usernameOpen, setUsernameOpen] = useState<string | null>(null);
     const numbers = waba.phone_numbers ?? [];
     const hasCoexistence = numbers.some((n) => n.onboarding_type === 'coexistence');
     const disconnected = waba.status === 'disconnected';
@@ -253,6 +255,16 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                                                 {linksOpen === n.id ? 'Hide links and QR codes' : 'Links and QR codes'}
                                             </button>
                                         )}
+                                        {n.status === 'connected' && (
+                                            <button
+                                                type="button"
+                                                className="mt-1 block text-[12px] text-info underline-offset-2 hover:underline"
+                                                aria-expanded={usernameOpen === n.id}
+                                                onClick={() => setUsernameOpen(usernameOpen === n.id ? null : n.id)}
+                                            >
+                                                {usernameOpen === n.id ? 'Hide WhatsApp username' : 'WhatsApp username'}
+                                            </button>
+                                        )}
                                     </TableCell>
                                     <TableCell>
                                         <Badge tone={qualityTone(n.quality_rating)} dot>
@@ -332,6 +344,16 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                                     Links and QR codes · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
                                 <LinksPanel numberId={n.id} canManage={canManage} />
+                            </div>
+                        ))}
+                    {numbers
+                        .filter((n) => n.id === usernameOpen)
+                        .map((n) => (
+                            <div key={`username-${n.id}`} className="border-t px-5 py-4">
+                                <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
+                                    WhatsApp username · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
+                                </p>
+                                <UsernameCard numberId={n.id} />
                             </div>
                         ))}
                     {/* Meta's 14-day rule: a new number must be registered on the Cloud API after Embedded Signup. */}

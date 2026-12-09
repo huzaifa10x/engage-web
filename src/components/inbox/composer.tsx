@@ -18,6 +18,8 @@ import {
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { phoneHidden } from '@/components/contacts/phone-hidden';
+import { AskForPhone } from '@/components/inbox/ask-for-phone';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { errorMessage, upload } from '@/lib/api';
@@ -443,6 +445,8 @@ export function Composer({
     return (
         <div className="border-t bg-[#f0f2f5] px-4 pt-2 pb-3 md:bg-card">
             {banners}
+            {/* Usernames: WhatsApp did not share their phone. Ask with WhatsApp's own "Share phone number" button. */}
+            {mode === 'reply' && open && contact && phoneHidden(contact) && <AskForPhone conversationId={c.id} />}
             <div role="radiogroup" aria-label="Message type" className="mb-2 flex flex-wrap items-center gap-1">
                 {MODES.map(({ id: m, label, Icon, ...rest }) => (
                     <button

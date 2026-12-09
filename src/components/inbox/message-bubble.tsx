@@ -137,6 +137,8 @@ function Body({ message }: { message: Message }) {
                           ...(action.sections ?? []).flatMap((sec) => (sec.rows ?? []).map((r) => r.title)),
                       ].filter(Boolean)
                     : [];
+            // "Ask for phone number": WhatsApp shows its own fixed button.
+            if (message.direction === 'outbound' && c.type === 'request_contact_info') options.push('Share phone number');
             const header = (c.header ?? null) as { type?: string; text?: string; image?: { link?: string } } | null;
 
             return (
@@ -214,6 +216,16 @@ function Body({ message }: { message: Message }) {
             return <p className="text-[13px] italic opacity-70">Unsupported message — check the WhatsApp app</p>;
         case 'request_welcome':
             return <p className="text-[13px] italic opacity-70">👋 Opened the chat for the first time</p>;
+        case 'contacts':
+            // A shared contact card; "Share phone number" answers "Ask for phone number" and is saved on the contact.
+            return (
+                <div className="grid gap-0.5">
+                    <span className="text-[11px] font-semibold opacity-60">
+                        {c.origin === 'contact_request' ? 'Shared their phone number' : 'Shared a contact'}
+                    </span>
+                    <p className="text-[14px] break-words">{message.body ?? 'Contact card'}</p>
+                </div>
+            );
         default:
             return <p className="text-[13px] italic opacity-70">{message.body ?? `${message.type} message`}</p>;
     }
