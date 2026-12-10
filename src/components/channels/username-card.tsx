@@ -35,6 +35,8 @@ type UsernameState = {
     coexistence: boolean;
     error: { code: number | null; message: string; action: UsernameAction } | null;
     customer_view: string[];
+    /** The latest change made in engageX (also in the settings log). */
+    last_change?: { username: string; by: string | null; at: string } | null;
     can_edit: boolean;
     secured?: boolean;
 };
@@ -183,14 +185,22 @@ export function UsernameCard({ numberId }: { numberId: string }) {
     return (
         <div className="grid gap-4 text-[13px]" role="region" aria-label="WhatsApp username">
             <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[15px] font-semibold">{d.username ? `@${d.username}` : 'No username'}</span>
+                <span className={d.username ? 'font-mono text-[15px] font-semibold' : 'text-[15px] font-semibold'}>
+                    {d.username ? `@${d.username}` : 'No username'}
+                </span>
                 <Badge tone={st.tone}>{st.label}</Badge>
                 {d.status === 'reserved' && (
                     <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-good">
                         <CheckIcon className="size-3.5" /> Secured
                     </span>
                 )}
-                <span className="ml-auto text-[12px] text-muted-foreground">{d.checked_at ? `Checked ${relative(d.checked_at)}` : ''}</span>
+                <span className="ml-auto text-[12px] text-muted-foreground">
+                    {d.last_change
+                        ? `Last changed by ${d.last_change.by ?? 'a teammate'} ${relative(d.last_change.at)}`
+                        : d.checked_at
+                          ? `Checked ${relative(d.checked_at)}`
+                          : ''}
+                </span>
             </div>
             <p className="text-muted-foreground">{st.hint}</p>
             {d.status === 'revoked' && (
@@ -301,7 +311,7 @@ export function UsernameCard({ numberId }: { numberId: string }) {
                         </div>
                     )}
 
-                    {d.username && d.status !== 'revoked' && (
+                    {d.username && d.status !== 'revoked' && problem?.action !== 'release_reserved' && (
                         <button
                             type="button"
                             className="justify-self-start text-[12.5px] text-bad underline-offset-2 hover:underline"

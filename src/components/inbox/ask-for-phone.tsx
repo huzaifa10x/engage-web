@@ -54,7 +54,9 @@ export function AskForPhone({ conversationId }: { conversationId: string }) {
         return (
             <div className="mb-2 flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-[12.5px]">
                 <PhoneIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate text-muted-foreground">Phone hidden · {PHONE_HIDDEN_HINT}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                    Phone hidden<span className="max-md:hidden"> · {PHONE_HIDDEN_HINT}</span>
+                </span>
                 <Button size="sm" variant="outline" className="h-7 shrink-0" onClick={() => setOpen(true)}>
                     Ask for phone number
                 </Button>
@@ -73,14 +75,16 @@ export function AskForPhone({ conversationId }: { conversationId: string }) {
                     className="resize-none rounded-md border bg-background px-2 py-1.5 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20"
                 />
             </label>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
                 <span
-                    className="inline-flex h-7 items-center rounded-md border border-dashed px-2.5 text-[12.5px] font-semibold text-info"
+                    className="inline-flex h-7 shrink-0 items-center rounded-md border border-dashed px-2.5 text-[12.5px] font-semibold text-info"
                     title="WhatsApp adds this button; its text can’t be changed"
                 >
                     Share phone number
                 </span>
-                <span className="min-w-0 flex-1 text-[12px] text-muted-foreground">Button added by WhatsApp · can’t be changed</span>
+                <span className="min-w-0 text-[12px] text-muted-foreground">Button added by WhatsApp · can’t be changed</span>
+            </div>
+            <div className="flex justify-end gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
                     Cancel
                 </Button>
