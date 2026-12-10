@@ -35,12 +35,16 @@ function BillingReturn() {
     const flow = FLOWS.find((f) => f === flowParam);
     const [view, setView] = useState<View>({ tone: 'busy', title: 'Confirming with Stripe…', body: 'This usually takes a few seconds.' });
     const started = useRef(false);
+    // Kept across development's mount → cleanup → mount: the second mount clears the stop flag the
+    // cleanup set, so the polling started by the first mount carries on.
+    const stopped = useRef(false);
+    const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
     useEffect(() => {
+        stopped.current = false;
         if (started.current) return; // once, even in development's double effects
         started.current = true;
-        let stop = false;
-        const timers: ReturnType<typeof setTimeout>[] = [];
+        const timers = timersRef.current;
         const refresh = () => {
             void qc.invalidateQueries({ queryKey: ['billing'] });
             void qc.invalidateQueries({ queryKey: keys.entitlements });
@@ -50,11 +54,19 @@ function BillingReturn() {
         /** Polls the summary until the webhook has made the change: 2 s for 30 s, then every 15 s. */
         const waitForWebhook = (started: number) => {
             const tick = async () => {
-                if (stop) return;
+                if (stopped.current) return;
                 const summary = await fetchBillingSummary().catch(() => null);
                 if (summary && activated(summary)) {
                     refresh();
-                    setView({ tone: 'good', title: `You're on ${summary.plan.name}`, body: 'Your plan is active. Thank you!' });
+                    setView(
+                        summary.subscription?.status === 'trialing' && summary.subscription.trial_ends_at
+                            ? {
+                                  tone: 'good',
+                                  title: 'Card added',
+                                  body: `Your ${summary.plan.name} trial carries on. The first payment is taken on ${new Date(summary.subscription.trial_ends_at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}.`,
+                              }
+                            : { tone: 'good', title: `You're on ${summary.plan.name}`, body: 'Your plan is active. Thank you!' },
+                    );
 
                     return;
                 }
@@ -62,7 +74,7 @@ function BillingReturn() {
                 if (waited >= 30_000) {
                     setView({
                         tone: 'good',
-                        title: 'Payment received',
+                        title: 'Confirmed with Stripe',
                         body: 'Your plan will update in a minute. You can keep working; this page checks again by itself.',
                     });
                 }
@@ -118,8 +130,7 @@ function BillingReturn() {
         void run();
 
         return () => {
-            stop = true;
-            timers.forEach(clearTimeout);
+            stopped.current = true;
         };
     }, [sessionId, flow, qc]);
 

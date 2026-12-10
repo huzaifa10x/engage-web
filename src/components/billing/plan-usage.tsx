@@ -44,7 +44,7 @@ export function PlanUsage() {
                         </CardTitle>
                         <CardDescription>
                             {trialDays !== null
-                                ? `Trial ends ${date(subscription.trial_ends_at)} (${trialDays} day${trialDays === 1 ? '' : 's'} left). You move to the Free plan unless you subscribe.`
+                                ? `Trial ends ${date(subscription.trial_ends_at)} (${trialDays} day${trialDays === 1 ? '' : 's'} left). ${subscription.provider === 'stripe' ? 'Your plan then carries on with your card.' : 'Add a card to keep this plan; otherwise you move to Free.'}`
                                 : 'Messaging fees are billed by Meta directly to your business.'}
                         </CardDescription>
                     </div>

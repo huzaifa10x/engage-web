@@ -48,17 +48,18 @@ export function TrialBanner() {
     const e = me.entitlements;
     if (!e || e.subscription?.status !== 'trialing') return null;
     const days = daysUntil(e.subscription.trial_ends_at);
+    const onCard = e.subscription.provider === 'stripe';
 
     return (
         <div className="flex flex-wrap items-center gap-2 border-b border-brand-100 bg-brand-50 px-4 py-2 text-[13px] text-brand-600 sm:px-6">
             <SparklesIcon className="size-4" />
             <span>
-                <span className="font-semibold">{e.plan?.name} trial</span> · {days === 0 ? 'ends today' : `${days} day${days === 1 ? '' : 's'} left`}. Your
-                workspace moves to the Free plan when it ends.
+                <span className="font-semibold">{e.plan?.name} trial</span> · {days === 0 ? 'ends today' : `${days} day${days === 1 ? '' : 's'} left`}.{' '}
+                {onCard ? 'Your plan carries on with the card you added.' : 'Add a card to keep it; otherwise the workspace moves to the Free plan.'}
             </span>
             {can(P.BillingView) && (
                 <Link href="/billing" className="ml-auto font-semibold hover:underline">
-                    View plan
+                    {onCard ? 'View plan' : 'Add card'}
                 </Link>
             )}
         </div>

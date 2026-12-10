@@ -87,7 +87,7 @@ export type EntitlementValue = {
 /** The plan summary inside /me — the same shape the API sends (`plan`, `subscription`, `features`). */
 export type EntitlementSnapshot = {
     plan: { key: string; name: string; version: number | null };
-    subscription: { status: string | null; trial_ends_at: string | null };
+    subscription: { status: string | null; trial_ends_at: string | null; provider?: 'manual' | 'stripe' | null };
     features: Record<string, EntitlementValue>;
 };
 
@@ -132,7 +132,7 @@ export type FeatureUsage = {
 
 export type EntitlementsDetail = {
     plan: { key: string; name: string; version: number };
-    subscription: { status: string | null; trial_ends_at: string | null };
+    subscription: { status: string | null; trial_ends_at: string | null; provider?: 'manual' | 'stripe' | null };
     features: Record<string, FeatureUsage>;
 };
 
@@ -1479,6 +1479,8 @@ export type Billing = {
         cancel_at: string | null;
         /** Paid by card through Stripe: changed in the Stripe Customer Portal. Otherwise set up by 10X Digital. */
         self_serve: boolean;
+        /** On an engageX trial: a card added now (Checkout for the trial plan) is first charged on this date; null = charged straight away. */
+        card_first_charge_at?: string | null;
         /** No grace period: a failed renewal pauses paid features until it is paid. */
         paused: boolean;
         /** A downgrade or Annual → Monthly switch scheduled for the end of the period. */

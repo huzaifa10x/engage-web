@@ -223,6 +223,24 @@ function PlanCard({
                 Contact us to switch
             </Button>
         );
+    } else if (plan.current && plan.purchasable && sub?.status === 'trialing' && !selfServe) {
+        // On a trial of this plan: add a card to keep it. Stripe keeps the trial days when it can.
+        action = (
+            <>
+                <Button className="w-full" disabled={!enabled} onClick={onChoose}>
+                    {busy ? (
+                        'Opening Stripe…'
+                    ) : (
+                        <>
+                            <CreditCardIcon /> Add card
+                        </>
+                    )}
+                </Button>
+                <p className="mt-1.5 text-center text-[12px] text-muted-foreground">
+                    {sub.card_first_charge_at ? `Not charged until ${date(sub.card_first_charge_at)}` : 'Charged when you add it'}
+                </p>
+            </>
+        );
     } else if (!plan.purchasable || (plan.current && (!selfServe || sameInterval))) {
         action = (
             <Button variant="outline" className="w-full" disabled>
@@ -318,6 +336,9 @@ export function BillingPanel({ canManage }: { canManage: boolean }) {
     const upcoming = payments.data?.upcoming ?? null;
     const openInvoices = (invoices.data ?? []).filter((i) => i.status === 'open');
     const interval = yearly ? 'yearly' : 'monthly';
+    // On an engageX trial (no card yet): "Add card" is Checkout for the trial plan.
+    const trialPlan = b.plans.find((p) => p.current);
+    const trialAddCard = sub?.status === 'trialing' && !selfServe && trialPlan?.purchasable ? trialPlan : null;
 
     /** Asks the server for a Stripe page and goes there. */
     const toStripe = (id: string, url: () => Promise<string>) => {
@@ -479,17 +500,19 @@ export function BillingPanel({ canManage }: { canManage: boolean }) {
                                 {sub && STATUS[sub.status] && <Badge tone={STATUS[sub.status].tone}>{STATUS[sub.status].label}</Badge>}
                             </p>
                             <p className="text-[13px] text-muted-foreground">
-                                {sub?.status === 'trialing' && sub.trial_ends_at
-                                    ? `Free trial until ${date(sub.trial_ends_at)}. Upgrade to keep these features; otherwise you move to Free.`
-                                    : selfServe && sub?.cancel_at
-                                      ? `Cancelled. You keep ${b.plan.name} until ${date(sub.cancel_at)}, then move to the Free plan. Your chats, contacts and settings stay.`
-                                      : selfServe
-                                        ? `Billed ${sub?.interval === 'yearly' ? 'yearly' : 'monthly'}. Renews automatically on ${date(sub?.current_period_end)}.`
-                                        : b.plans.find((p) => p.current)?.free
-                                          ? 'Send and receive messages for free. Upgrade for chatbots, automations, reply alerts, campaigns and more seats.'
-                                          : sub?.provider === 'stripe'
-                                            ? 'Stripe has no record of this subscription with the current payment settings. Upgrade to start a new one; it replaces this plan.'
-                                            : 'Set up by 10X Digital. Contact us to change it.'}
+                                {sub?.status === 'trialing' && sub.trial_ends_at && selfServe
+                                    ? `Free trial until ${date(sub.trial_ends_at)}. Your card is saved: ${b.plan.name} carries on and the first payment is taken then.`
+                                    : sub?.status === 'trialing' && sub.trial_ends_at
+                                      ? `Free trial until ${date(sub.trial_ends_at)}. Add a card to keep ${b.plan.name} after it ends; otherwise you move to Free.`
+                                      : selfServe && sub?.cancel_at
+                                        ? `Cancelled. You keep ${b.plan.name} until ${date(sub.cancel_at)}, then move to the Free plan. Your chats, contacts and settings stay.`
+                                        : selfServe
+                                          ? `Billed ${sub?.interval === 'yearly' ? 'yearly' : 'monthly'}. Renews automatically on ${date(sub?.current_period_end)}.`
+                                          : b.plans.find((p) => p.current)?.free
+                                            ? 'Send and receive messages for free. Upgrade for chatbots, automations, reply alerts, campaigns and more seats.'
+                                            : sub?.provider === 'stripe'
+                                              ? 'Stripe has no record of this subscription with the current payment settings. Upgrade to start a new one; it replaces this plan.'
+                                              : 'Set up by 10X Digital. Contact us to change it.'}
                             </p>
                             {sub?.scheduled_change && (
                                 <p className="flex items-center gap-1.5 text-[13px] font-medium">
@@ -516,7 +539,7 @@ export function BillingPanel({ canManage }: { canManage: boolean }) {
                         </Card>
                         <Card className="gap-2 p-5">
                             <p className="text-[12.5px] text-muted-foreground">Payment method</p>
-                            <p className="flex items-center gap-2 text-xl font-semibold">
+                            <div className="flex items-center gap-2 text-xl font-semibold">
                                 {card.data ? (
                                     <>
                                         <CreditCardIcon className="size-5 text-muted-foreground" />
@@ -527,14 +550,25 @@ export function BillingPanel({ canManage }: { canManage: boolean }) {
                                 ) : (
                                     'No card'
                                 )}
-                            </p>
+                            </div>
                             <p className="text-[13px] text-muted-foreground">
                                 {card.data
                                     ? `Expires ${String(card.data.exp_month).padStart(2, '0')}/${card.data.exp_year}. Kept by Stripe, not by engageX.`
                                     : selfServe
                                       ? "Stripe has no card for renewals. Add one on Stripe's secure page."
-                                      : "No card needed on Free. You add one on Stripe's secure page when you upgrade."}
+                                      : trialAddCard
+                                        ? sub?.card_first_charge_at
+                                            ? `Add one on Stripe's secure page to keep ${b.plan.name}. Nothing is charged until your trial ends on ${date(sub.card_first_charge_at)}.`
+                                            : `Your trial ends within two days, so ${b.plan.name} is paid when you add a card on Stripe's secure page.`
+                                        : "No card needed on Free. You add one on Stripe's secure page when you upgrade."}
                             </p>
+                            {canManage && trialAddCard && (
+                                <div className="mt-1">
+                                    <Button size="sm" disabled={busy !== null || !b.stripe_configured} onClick={() => choose(trialAddCard)}>
+                                        {busy === `checkout-${trialAddCard.key}` ? 'Opening Stripe…' : 'Add card'} <ExternalLinkIcon />
+                                    </Button>
+                                </div>
+                            )}
                             {canManage && selfServe && (
                                 <div className="mt-1">
                                     <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => portal('card')}>
