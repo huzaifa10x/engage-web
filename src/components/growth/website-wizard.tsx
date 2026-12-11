@@ -5,6 +5,7 @@ import { CheckCircle2Icon, CircleIcon, ExternalLinkIcon, Loader2Icon } from 'luc
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { StepSlide } from '@/components/ui/step-slide';
 import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -222,7 +223,7 @@ export function WebsiteWizard({
                     ))}
                 </ol>
 
-                <div className="min-h-56 py-1">
+                <StepSlide step={step} className="min-h-56 py-1">
                     {step === 0 && (
                         <div className="grid gap-3">
                             <div className="grid gap-1.5">
@@ -510,7 +511,7 @@ export function WebsiteWizard({
                             )}
                         </div>
                     )}
-                </div>
+                </StepSlide>
 
                 <DialogFooter>
                     {step > 0 && (

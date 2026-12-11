@@ -5,6 +5,7 @@ import { AlertTriangleIcon, CheckCircle2Icon, CircleIcon, ExternalLinkIcon, Load
 import { useState } from 'react';
 
 import { useSession } from '@/components/app/session';
+import { StepSlide } from '@/components/ui/step-slide';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useEmbeddedSignup, type SignupPhase } from '@/hooks/use-embedded-signup';
@@ -76,23 +77,28 @@ export function ConnectWhatsappDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                {conversions && (signup.phase === 'idle' || signup.phase === 'cancelled') ? (
-                    signup.phase === 'cancelled' ? (
-                        <p className="rounded-md bg-grey-bg px-3 py-2 text-[13px] text-muted-foreground">
-                            The popup was closed before finishing. Nothing was changed.
-                        </p>
-                    ) : null
-                ) : signup.phase === 'idle' || signup.phase === 'cancelled' ? (
-                    <ChooseFlow flow={flow} setFlow={setFlow} cancelled={signup.phase === 'cancelled'} />
-                ) : signup.phase === 'failed' && signup.conflict ? (
-                    <RegisteredElsewhere conflict={signup.conflict} />
-                ) : signup.phase === 'failed' ? (
-                    <Failure message={signup.error} />
-                ) : signup.phase === 'completed' ? (
-                    <Success attempt={signup.attempt} flow={flow} />
-                ) : (
-                    <Progress phase={signup.phase} flow={flow} attempt={signup.attempt} />
-                )}
+                {/* Choose → setting up → done or failed: each stage slides in from the right. */}
+                <StepSlide
+                    step={signup.phase === 'idle' || signup.phase === 'cancelled' ? 0 : signup.phase === 'completed' || signup.phase === 'failed' ? 2 : 1}
+                >
+                    {conversions && (signup.phase === 'idle' || signup.phase === 'cancelled') ? (
+                        signup.phase === 'cancelled' ? (
+                            <p className="rounded-md bg-grey-bg px-3 py-2 text-[13px] text-muted-foreground">
+                                The popup was closed before finishing. Nothing was changed.
+                            </p>
+                        ) : null
+                    ) : signup.phase === 'idle' || signup.phase === 'cancelled' ? (
+                        <ChooseFlow flow={flow} setFlow={setFlow} cancelled={signup.phase === 'cancelled'} />
+                    ) : signup.phase === 'failed' && signup.conflict ? (
+                        <RegisteredElsewhere conflict={signup.conflict} />
+                    ) : signup.phase === 'failed' ? (
+                        <Failure message={signup.error} />
+                    ) : signup.phase === 'completed' ? (
+                        <Success attempt={signup.attempt} flow={flow} />
+                    ) : (
+                        <Progress phase={signup.phase} flow={flow} attempt={signup.attempt} />
+                    )}
+                </StepSlide>
 
                 <DialogFooter>
                     {signup.phase === 'completed' ? (

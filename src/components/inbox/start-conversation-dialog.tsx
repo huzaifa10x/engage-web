@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 
 import { useNow } from '@/components/inbox/conversation-list';
 import { RingAvatar } from '@/components/inbox/window-ring';
+import { StepSlide } from '@/components/ui/step-slide';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -162,168 +163,172 @@ export function StartConversationDialog({
     return (
         <Dialog open={open} onOpenChange={close}>
             <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-                {step.kind === 'search' ? (
-                    <>
-                        <DialogHeader>
-                            <DialogTitle>Start a conversation</DialogTitle>
-                            <DialogDescription>
-                                Search first so you don’t create a duplicate. If the customer already has a chat, you’ll continue it.
-                            </DialogDescription>
-                        </DialogHeader>
-                        {noNumber && <ConnectPrompt purpose="start conversations" />}
-                        {fromPicker}
-                        <label className="relative mt-1 block">
-                            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-faint" />
-                            <input
-                                autoFocus
-                                value={typed}
-                                autoComplete="off"
-                                onChange={(e) => (setTyped(e.target.value), setHl(0))}
-                                onKeyDown={(e) => {
-                                    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                                        e.preventDefault();
-                                        setHl((active + (e.key === 'ArrowDown' ? 1 : -1) + count) % count);
-                                    }
-                                    if (e.key === 'Enter') {
-                                        e.preventDefault();
-                                        choose(active);
-                                    }
-                                }}
-                                placeholder="Search name, number, email or company"
-                                role="combobox"
-                                aria-expanded
-                                aria-controls={listId}
-                                aria-activedescendant={`${listId}-${active}`}
-                                aria-label="Search contacts"
-                                className="h-9 w-full rounded-md border border-input bg-card pr-2 pl-8 text-[13px] outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20"
-                            />
-                        </label>
-                        <div
-                            id={listId}
-                            role="listbox"
-                            aria-label="Contacts"
-                            className="mt-2.5 max-h-[min(420px,56vh)] overflow-y-auto rounded-[10px] border p-1"
-                        >
-                            {!q && <p className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.06em] text-faint uppercase">Recent contacts</p>}
-                            {q && results.length === 0 && !search.isFetching && (
-                                <p className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.06em] text-faint uppercase">No contact matches</p>
-                            )}
-                            {results.map((c) => {
-                                const a = actionOf(c, now);
-                                const i = enabled.indexOf(c);
-                                const on = i >= 0 && i === active;
+                <StepSlide step={step.kind === 'search' ? 0 : 1} className="grid gap-4">
+                    {step.kind === 'search' ? (
+                        <>
+                            <DialogHeader>
+                                <DialogTitle>Start a conversation</DialogTitle>
+                                <DialogDescription>
+                                    Search first so you don’t create a duplicate. If the customer already has a chat, you’ll continue it.
+                                </DialogDescription>
+                            </DialogHeader>
+                            {noNumber && <ConnectPrompt purpose="start conversations" />}
+                            {fromPicker}
+                            <label className="relative mt-1 block">
+                                <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-[15px] -translate-y-1/2 text-faint" />
+                                <input
+                                    autoFocus
+                                    value={typed}
+                                    autoComplete="off"
+                                    onChange={(e) => (setTyped(e.target.value), setHl(0))}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                                            e.preventDefault();
+                                            setHl((active + (e.key === 'ArrowDown' ? 1 : -1) + count) % count);
+                                        }
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            choose(active);
+                                        }
+                                    }}
+                                    placeholder="Search name, number, email or company"
+                                    role="combobox"
+                                    aria-expanded
+                                    aria-controls={listId}
+                                    aria-activedescendant={`${listId}-${active}`}
+                                    aria-label="Search contacts"
+                                    className="h-9 w-full rounded-md border border-input bg-card pr-2 pl-8 text-[13px] outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20"
+                                />
+                            </label>
+                            <div
+                                id={listId}
+                                role="listbox"
+                                aria-label="Contacts"
+                                className="mt-2.5 max-h-[min(420px,56vh)] overflow-y-auto rounded-[10px] border p-1"
+                            >
+                                {!q && <p className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.06em] text-faint uppercase">Recent contacts</p>}
+                                {q && results.length === 0 && !search.isFetching && (
+                                    <p className="px-2.5 pt-2 pb-1 text-[11px] font-semibold tracking-[0.06em] text-faint uppercase">No contact matches</p>
+                                )}
+                                {results.map((c) => {
+                                    const a = actionOf(c, now);
+                                    const i = enabled.indexOf(c);
+                                    const on = i >= 0 && i === active;
 
-                                return (
-                                    <button
-                                        key={c.id}
-                                        id={i >= 0 ? `${listId}-${i}` : undefined}
-                                        type="button"
-                                        role="option"
-                                        aria-selected={on}
-                                        disabled={a.k === 'none'}
-                                        onMouseEnter={() => i >= 0 && setHl(i)}
-                                        onClick={() => pick(c)}
-                                        className={cn(
-                                            'flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition-colors duration-150 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
-                                            on && 'bg-muted shadow-[inset_3px_0_0_var(--brand-500)]',
-                                        )}
-                                    >
-                                        <RingAvatar
-                                            name={c.display_name}
-                                            expiresAt={c.conversation?.window_expires_at}
-                                            hasChat={!!c.conversation}
-                                            className="size-9 text-[12px]"
-                                            now={now}
-                                        />
-                                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                            <b className="truncate text-[13px] font-semibold" dir="auto">
-                                                {c.display_name}
-                                            </b>
-                                            <small className="text-[13px] text-muted-foreground">
-                                                <IdentityLine
-                                                    contact={{
-                                                        phone: c.phone,
-                                                        username: c.username ?? null,
-                                                        phone_known: c.phone_known,
-                                                        reachable: c.action !== 'no_phone',
-                                                    }}
-                                                    fallback="No phone number"
-                                                />
-                                                {c.company ? ` · ${c.company}` : ''}
-                                                {c.owner && !c.owner.is_me ? ` · Owned by ${c.owner.name.split(' ')[0]}` : ''}
-                                            </small>
-                                            <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                                                <span className={cn(badge, LIFE_TONE[c.lifecycle.key])}>{c.lifecycle.label}</span>
-                                                {c.opted_out && <span className={cn(badge, 'border-bad/30 bg-bad-bg text-bad')}>Opted out · utility only</span>}
-                                                <span className="text-[12px] text-muted-foreground">{a.why}</span>
-                                            </span>
-                                        </span>
-                                        <span
+                                    return (
+                                        <button
+                                            key={c.id}
+                                            id={i >= 0 ? `${listId}-${i}` : undefined}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={on}
+                                            disabled={a.k === 'none'}
+                                            onMouseEnter={() => i >= 0 && setHl(i)}
+                                            onClick={() => pick(c)}
                                             className={cn(
-                                                'pointer-events-none inline-flex h-8 shrink-0 items-center rounded-md px-3 text-[13px] font-semibold',
-                                                a.k === 'open' ? 'bg-primary text-primary-foreground' : 'border bg-card',
+                                                'flex w-full items-center gap-3 rounded-lg p-2.5 text-left transition-colors duration-150 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none',
+                                                on && 'bg-muted shadow-[inset_3px_0_0_var(--brand-500)]',
                                             )}
                                         >
-                                            {a.l}
-                                        </span>
-                                    </button>
-                                );
-                            })}
-                            <button
-                                id={`${listId}-${enabled.length}`}
-                                type="button"
-                                role="option"
-                                aria-selected={active === enabled.length}
-                                onMouseEnter={() => setHl(enabled.length)}
-                                onClick={() => choose(enabled.length)}
-                                className={cn(
-                                    'mt-1 flex w-full items-center gap-3 rounded-b-lg border-t border-line-2 p-2.5 text-left transition-colors duration-150 hover:bg-muted motion-reduce:transition-none',
-                                    active === enabled.length && 'bg-muted shadow-[inset_3px_0_0_var(--brand-500)]',
-                                )}
-                            >
-                                <span className="grid size-9 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-brand-500/50 text-brand-600">
-                                    <PlusIcon className="size-4" />
-                                </span>
-                                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                    <b className="truncate text-[13px] font-semibold">
-                                        {seedNum && !exact ? (
-                                            <>
-                                                Start a new contact with <b>{fmtPhone(withCountryCode(q))}</b>
-                                            </>
-                                        ) : q && !seedNum ? (
-                                            <>
-                                                Create a new contact “<b>{q}</b>”
-                                            </>
-                                        ) : (
-                                            'New contact'
-                                        )}
-                                    </b>
-                                    <small className="text-[13px] text-muted-foreground">Name, number and how they agreed to be contacted</small>
-                                </span>
-                            </button>
-                        </div>
-                        <p className="text-[12px] text-muted-foreground">
-                            <span className="max-sm:hidden">↑ ↓ to move · Enter to choose · </span>Numbers match in any format (050…, 55…, +971 55…)
-                        </p>
-                    </>
-                ) : (
-                    from && (
-                        <>
-                            {fromPicker}
-                            <StartForm
-                                key={`${step.pre?.id ?? 'new'}:${from.id}`}
-                                pre={step.pre}
-                                seed={step.seed}
-                                numberId={from.id}
-                                senderName={from.verified_name ?? phoneDisplay(from.display_phone_number)}
-                                wabaAccountId={from.waba_account_id ?? null}
-                                onBack={() => setStep({ kind: 'search' })}
-                                onCancel={() => close(false)}
-                                onDone={(id) => (close(false), onStarted(id))}
-                            />
+                                            <RingAvatar
+                                                name={c.display_name}
+                                                expiresAt={c.conversation?.window_expires_at}
+                                                hasChat={!!c.conversation}
+                                                className="size-9 text-[12px]"
+                                                now={now}
+                                            />
+                                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                                <b className="truncate text-[13px] font-semibold" dir="auto">
+                                                    {c.display_name}
+                                                </b>
+                                                <small className="text-[13px] text-muted-foreground">
+                                                    <IdentityLine
+                                                        contact={{
+                                                            phone: c.phone,
+                                                            username: c.username ?? null,
+                                                            phone_known: c.phone_known,
+                                                            reachable: c.action !== 'no_phone',
+                                                        }}
+                                                        fallback="No phone number"
+                                                    />
+                                                    {c.company ? ` · ${c.company}` : ''}
+                                                    {c.owner && !c.owner.is_me ? ` · Owned by ${c.owner.name.split(' ')[0]}` : ''}
+                                                </small>
+                                                <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                                                    <span className={cn(badge, LIFE_TONE[c.lifecycle.key])}>{c.lifecycle.label}</span>
+                                                    {c.opted_out && (
+                                                        <span className={cn(badge, 'border-bad/30 bg-bad-bg text-bad')}>Opted out · utility only</span>
+                                                    )}
+                                                    <span className="text-[12px] text-muted-foreground">{a.why}</span>
+                                                </span>
+                                            </span>
+                                            <span
+                                                className={cn(
+                                                    'pointer-events-none inline-flex h-8 shrink-0 items-center rounded-md px-3 text-[13px] font-semibold',
+                                                    a.k === 'open' ? 'bg-primary text-primary-foreground' : 'border bg-card',
+                                                )}
+                                            >
+                                                {a.l}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                                <button
+                                    id={`${listId}-${enabled.length}`}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={active === enabled.length}
+                                    onMouseEnter={() => setHl(enabled.length)}
+                                    onClick={() => choose(enabled.length)}
+                                    className={cn(
+                                        'mt-1 flex w-full items-center gap-3 rounded-b-lg border-t border-line-2 p-2.5 text-left transition-colors duration-150 hover:bg-muted motion-reduce:transition-none',
+                                        active === enabled.length && 'bg-muted shadow-[inset_3px_0_0_var(--brand-500)]',
+                                    )}
+                                >
+                                    <span className="grid size-9 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-brand-500/50 text-brand-600">
+                                        <PlusIcon className="size-4" />
+                                    </span>
+                                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                        <b className="truncate text-[13px] font-semibold">
+                                            {seedNum && !exact ? (
+                                                <>
+                                                    Start a new contact with <b>{fmtPhone(withCountryCode(q))}</b>
+                                                </>
+                                            ) : q && !seedNum ? (
+                                                <>
+                                                    Create a new contact “<b>{q}</b>”
+                                                </>
+                                            ) : (
+                                                'New contact'
+                                            )}
+                                        </b>
+                                        <small className="text-[13px] text-muted-foreground">Name, number and how they agreed to be contacted</small>
+                                    </span>
+                                </button>
+                            </div>
+                            <p className="text-[12px] text-muted-foreground">
+                                <span className="max-sm:hidden">↑ ↓ to move · Enter to choose · </span>Numbers match in any format (050…, 55…, +971 55…)
+                            </p>
                         </>
-                    )
-                )}
+                    ) : (
+                        from && (
+                            <>
+                                {fromPicker}
+                                <StartForm
+                                    key={`${step.pre?.id ?? 'new'}:${from.id}`}
+                                    pre={step.pre}
+                                    seed={step.seed}
+                                    numberId={from.id}
+                                    senderName={from.verified_name ?? phoneDisplay(from.display_phone_number)}
+                                    wabaAccountId={from.waba_account_id ?? null}
+                                    onBack={() => setStep({ kind: 'search' })}
+                                    onCancel={() => close(false)}
+                                    onDone={(id) => (close(false), onStarted(id))}
+                                />
+                            </>
+                        )
+                    )}
+                </StepSlide>
                 {step.kind === 'form' && !from && <p className="text-[13px] text-bad">Connect a WhatsApp number first.</p>}
             </DialogContent>
         </Dialog>

@@ -163,8 +163,8 @@ function Inbox() {
                         </p>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-brand-100" aria-hidden>
                             <div
-                                className="h-full rounded-full bg-primary transition-[width] duration-700"
-                                style={{ width: `${Math.max(2, syncing.sync.percent)}%` }}
+                                className="h-full w-full rounded-full bg-primary transition-[translate] duration-700 ease-[var(--ease-out)]"
+                                style={{ translate: `${Math.min(100, Math.max(2, syncing.sync.percent)) - 100}% 0` }}
                             />
                         </div>
                         <p className="mt-1.5 text-[12px] text-ink-2">{syncSummary(syncing.sync)}</p>

@@ -136,10 +136,10 @@ export function FlowDashboard({ flow, onOpenChange }: { flow: ChatbotFlow | null
                                         <li key={d.node_id} className="grid grid-cols-[1fr_auto] items-center gap-3 text-[12.5px]">
                                             <div>
                                                 <p className="font-semibold">{d.title}</p>
-                                                <div className="mt-1 h-1.5 rounded-full bg-muted">
+                                                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                                                     <div
-                                                        className="h-1.5 rounded-full bg-warn"
-                                                        style={{ width: `${d.entries ? Math.min(100, (d.abandoned / d.entries) * 100) : 0}%` }}
+                                                        className="h-1.5 w-full rounded-full bg-warn transition-[translate] duration-[240ms] ease-[var(--ease-out)]"
+                                                        style={{ translate: `${d.entries ? Math.min(100, (d.abandoned / d.entries) * 100) - 100 : -100}% 0` }}
                                                     />
                                                 </div>
                                             </div>

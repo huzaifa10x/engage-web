@@ -149,10 +149,10 @@ export function Meter({ pct, tone = 'dark' }: { pct: number; tone?: 'dark' | 'go
         <div className="h-2 overflow-hidden rounded-full bg-line-2">
             <i
                 className={cn(
-                    'block h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none',
+                    'block h-full w-full rounded-full transition-[translate] duration-700 ease-[var(--ease-out)] motion-reduce:transition-none',
                     { dark: 'bg-foreground', good: 'bg-good', warn: 'bg-warn', bad: 'bg-bad' }[tone],
                 )}
-                style={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
+                style={{ translate: `${Math.max(0, Math.min(100, pct)) - 100}% 0` }}
             />
         </div>
     );

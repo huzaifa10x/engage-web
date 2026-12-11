@@ -51,7 +51,10 @@ export function Funnel({ sent, delivered, read, failed }: { sent: number; delive
                 <div key={label} className="grid grid-cols-[5.5rem_1fr_6.5rem] items-center gap-3 text-[13px]">
                     <span className="text-muted-foreground">{label}</span>
                     <div className="h-2.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${label}: ${value}`}>
-                        <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.min(100, (value / base) * 100)}%` }} />
+                        <div
+                            className={`h-full w-full rounded-full transition-[translate] duration-[240ms] ease-[var(--ease-out)] ${color}`}
+                            style={{ translate: `${Math.min(100, (value / base) * 100) - 100}% 0` }}
+                        />
                     </div>
                     <span className="text-right tabular-nums">
                         <span className="font-semibold">{value.toLocaleString()}</span>{' '}

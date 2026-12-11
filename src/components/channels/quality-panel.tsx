@@ -87,7 +87,10 @@ export function QualityPanel({ numberId }: { numberId: string }) {
                     </p>
                     {d.limit !== null && (
                         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${pct}% of the daily limit used`}>
-                            <div className={`h-full rounded-full ${pct >= 90 ? 'bg-bad' : pct >= 70 ? 'bg-warn' : 'bg-good'}`} style={{ width: `${pct}%` }} />
+                            <div
+                                className={`h-full w-full rounded-full transition-[translate] duration-[240ms] ease-[var(--ease-out)] ${pct >= 90 ? 'bg-bad' : pct >= 70 ? 'bg-warn' : 'bg-good'}`}
+                                style={{ translate: `${Math.min(100, pct) - 100}% 0` }}
+                            />
                         </div>
                     )}
                     <p className="mt-1.5 text-[12px] text-muted-foreground">
