@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { IdentityLine, PHONE_SOURCE_LABEL, phoneHidden, PhoneHidden, TechnicalIds } from '@/components/contacts/phone-hidden';
+import { plainClick, useTransitionNav } from '@/components/app/page-transition';
 import { useSession } from '@/components/app/session';
 import { describe, type TimelineEntry } from '@/components/contacts/contact-timeline';
 import { useDeals } from '@/components/contacts/contact-record';
@@ -81,6 +82,7 @@ function InlineEdit({
 export function ContactScreen({ contact: c }: { contact: Contact }) {
     const { can } = useSession();
     const router = useRouter();
+    const go = useTransitionNav();
     const qc = useQueryClient();
     const now = useNow();
     const owners = useTeamOwners();
@@ -152,7 +154,15 @@ export function ContactScreen({ contact: c }: { contact: Contact }) {
 
     return (
         <Screen>
-            <Link href="/contacts" className="self-start text-[13px] font-medium text-info hover:underline">
+            <Link
+                href="/contacts"
+                onClick={(e) => {
+                    if (!plainClick(e)) return;
+                    e.preventDefault();
+                    go('/contacts', 'back');
+                }}
+                className="self-start text-[13px] font-medium text-info hover:underline"
+            >
                 ← All contacts
             </Link>
             <div className="flex flex-wrap items-end gap-3">

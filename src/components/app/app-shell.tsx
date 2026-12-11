@@ -166,6 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             <main
                                 key={pathname}
                                 data-screen={ROOT_PATHS.has(pathname) ? 'root' : 'push'}
+                                data-page-area={ownMenu === null ? '' : undefined}
                                 className={cn(
                                     fullBleed
                                         ? 'min-h-0 flex-1'
@@ -182,6 +183,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                     <>
                                         <SectionNav section={ownMenu} />
                                         <div
+                                            data-page-area
                                             className={cn(
                                                 'min-w-0 flex-1 lg:px-7 lg:pt-6 lg:pb-10',
                                                 !phoneFlush && 'px-4 py-6 max-lg:mx-auto max-lg:mb-6 max-lg:max-w-7xl sm:px-6',

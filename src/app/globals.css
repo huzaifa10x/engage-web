@@ -403,6 +403,61 @@
 .stagger-in > :nth-child(8) {
     animation-delay: 140ms;
 }
+/*
+ * Page transitions (useTransitionNav, computers only): into a record the old page area drifts left
+ * and fades quickly, the new one slides in from the right; back out, the reverse. Only the page
+ * area (view-transition-name: page) moves; the menu and header stay. The page stays clickable.
+ */
+::view-transition {
+    pointer-events: none;
+}
+@keyframes vt-fade {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes vt-slide {
+    from {
+        translate: var(--vt-offset) 0;
+    }
+}
+@keyframes vt-slide-out {
+    to {
+        translate: var(--vt-offset) 0;
+    }
+}
+@media (min-width: 1024px) {
+    [data-page-area] {
+        view-transition-name: page;
+    }
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-old(page) {
+        animation:
+            120ms var(--ease-in) both vt-fade reverse,
+            120ms var(--ease-in) both vt-slide-out;
+    }
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-new(page) {
+        animation:
+            var(--dur-base) var(--ease-out) 80ms both vt-fade,
+            var(--dur-slow) var(--ease-out) both vt-slide;
+    }
+    :root:active-view-transition-type(nav-forward)::view-transition-old(page) {
+        --vt-offset: -16px;
+    }
+    :root:active-view-transition-type(nav-forward)::view-transition-new(page) {
+        --vt-offset: 24px;
+    }
+    :root:active-view-transition-type(nav-back)::view-transition-old(page) {
+        --vt-offset: 16px;
+    }
+    :root:active-view-transition-type(nav-back)::view-transition-new(page) {
+        --vt-offset: -24px;
+    }
+    /* The rest of the screen (menu, header) does not cross-fade: it is the same on both pages. */
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-old(root),
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-new(root) {
+        animation: none;
+    }
+}
 /* The contact panel slides in from the right. */
 @keyframes peek-in {
     from {

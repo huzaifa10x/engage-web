@@ -9,6 +9,7 @@ import { ImportContactsDialog } from '@/components/contacts/import-dialog';
 import { NewContactDialog } from '@/components/contacts/new-contact-dialog';
 import { useNow } from '@/components/inbox/conversation-list';
 import { RingAvatar } from '@/components/inbox/window-ring';
+import { useTransitionNav } from '@/components/app/page-transition';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useStaggerOnce } from '@/hooks/use-stagger-once';
 import { fmtPhone } from '@/lib/inbox';
@@ -171,7 +172,8 @@ export function ContactsScreen({ initialRules = [] }: { initialRules?: SegmentRu
 /** The prototype's contacts table (Contacts and a segment's Members): a row opens the contact. */
 export function ContactTable({ rows, loading, now, empty }: { rows: Contact[]; loading: boolean; now: number; empty: React.ReactNode }) {
     const router = useRouter();
-    const open = (id: string) => router.push(`/contacts/${id}`);
+    const go = useTransitionNav();
+    const open = (id: string) => go(`/contacts/${id}`, 'forward');
     const stagger = useStaggerOnce(!loading && rows.length > 0);
 
     return (

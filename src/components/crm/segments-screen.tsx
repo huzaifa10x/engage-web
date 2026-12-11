@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
+import { useTransitionNav } from '@/components/app/page-transition';
 import { useSession } from '@/components/app/session';
 import { useTeamOwners } from '@/components/contacts/crm-fields';
 import { useNow } from '@/components/inbox/conversation-list';
@@ -108,6 +109,7 @@ function useSuggestions(segments: Segment[]): Suggestion[] {
 export function SegmentsScreen() {
     const { can } = useSession();
     const router = useRouter();
+    const go = useTransitionNav();
     const now = useNow();
     const defs = useConditionDefs();
     const segments = useSegments();
@@ -166,8 +168,8 @@ export function SegmentsScreen() {
                             <tr
                                 key={g.id}
                                 tabIndex={0}
-                                onClick={() => router.push(`/segments/${g.id}`)}
-                                onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && router.push(`/segments/${g.id}`)}
+                                onClick={() => go(`/segments/${g.id}`, 'forward')}
+                                onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && go(`/segments/${g.id}`, 'forward')}
                                 className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500 last:[&>td]:border-b-0 hover:[&>td]:bg-background"
                             >
                                 <td className={td}>
@@ -235,6 +237,7 @@ export function SegmentsScreen() {
 function SegmentMenu({ segment: g, onFollowUps }: { segment: Segment; onFollowUps: () => void }) {
     const { can } = useSession();
     const router = useRouter();
+    const go = useTransitionNav();
     const qc = useQueryClient();
     const edit = can(P.ContactsUpdate);
     const duplicate = async () => {
@@ -283,7 +286,7 @@ function SegmentMenu({ segment: g, onFollowUps }: { segment: Segment; onFollowUp
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => router.push(`/segments/${g.id}`)}>Open</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => go(`/segments/${g.id}`, 'forward')}>Open</DropdownMenuItem>
                 {edit && <DropdownMenuItem onSelect={() => router.push(`/segments/${g.id}?edit=1`)}>Edit conditions</DropdownMenuItem>}
                 {can(P.CampaignsCreate) && <DropdownMenuItem onSelect={() => router.push(`/campaigns?segment=${g.id}`)}>Send campaign</DropdownMenuItem>}
                 {edit && <DropdownMenuItem onSelect={onFollowUps}>Follow-up list</DropdownMenuItem>}
@@ -422,9 +425,10 @@ function Stat({ n, label }: { n: React.ReactNode; label: string }) {
 
 function BackLink() {
     const router = useRouter();
+    const go = useTransitionNav();
 
     return (
-        <button type="button" onClick={() => router.push('/segments')} className="self-start text-[13px] font-medium text-info hover:underline">
+        <button type="button" onClick={() => go('/segments', 'back')} className="self-start text-[13px] font-medium text-info hover:underline">
             ← Segments
         </button>
     );
