@@ -140,7 +140,7 @@ export function MobileReadyCard() {
             </button>
             {open && (
                 <>
-                    <ol className="mt-3 grid gap-1.5">
+                    <ol className="animate-expand-in mt-3 grid gap-1.5">
                         {steps.map((s) => (
                             <li key={s.key} className="flex items-center gap-2.5 text-[13.5px]">
                                 <span

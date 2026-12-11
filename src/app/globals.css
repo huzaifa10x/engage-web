@@ -345,6 +345,39 @@
 .typing-dots > i:nth-child(3) {
     animation-delay: 0.3s;
 }
+/* Content shown by an expander or a folded group: fades and settles down 4 px. */
+@keyframes expand-in {
+    from {
+        transform: translateY(-4px);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+.animate-expand-in {
+    animation: expand-in var(--dur-base) var(--ease-out) both;
+}
+/*
+ * Every <details> (contact fields, panel sections, settings groups) opens and closes smoothly where
+ * the browser can animate to "auto" height; elsewhere it opens instantly, as before.
+ */
+@supports (interpolate-size: allow-keywords) {
+    :root {
+        interpolate-size: allow-keywords;
+    }
+    details::details-content {
+        block-size: 0;
+        overflow-y: clip;
+        transition:
+            block-size var(--dur-base) var(--ease-out),
+            content-visibility var(--dur-base) allow-discrete;
+    }
+    details[open]::details-content {
+        block-size: auto;
+    }
+}
 /* The contact panel slides in from the right. */
 @keyframes peek-in {
     from {

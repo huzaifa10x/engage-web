@@ -260,7 +260,7 @@ function JourneyRow({ step: s }: { step: Step }) {
                 <ChevronDownIcon className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
             </button>
             {open && (
-                <div className="mt-2 rounded-md border bg-muted/40 p-2.5">
+                <div className="animate-expand-in mt-2 rounded-md border bg-muted/40 p-2.5">
                     <Rows rows={evidenceRows(s.evidence)} />
                 </div>
             )}

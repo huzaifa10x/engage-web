@@ -3,9 +3,10 @@
 import { ChevronDownIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 
 import { Logo, LogoMark } from '@/components/brand/logo';
+import { useSlidingIndicator } from '@/hooks/use-sliding-indicator';
 import { useStored } from '@/hooks/use-stored';
 import { cn } from '@/lib/utils';
 
@@ -56,12 +57,16 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
     // or as the person last left them (remembered in this browser).
     const [storedGroups, setStoredGroups] = useStored<string>('engage:nav:groups', '');
     const groups = parseGroups(storedGroups);
-    const setGroup = (label: string, open: boolean) =>
+    const { container: navBox, indicator: navBar } = useSlidingIndicator('a[aria-current="page"]', !rail);
+    const [opened, setOpened] = useState<string | null>(null);
+    const setGroup = (label: string, open: boolean) => {
+        setOpened(open ? label : null);
         setStoredGroups(
             Object.entries({ ...groups, [label]: open })
                 .map(([k, v]) => `${k}:${v ? 1 : 0}`)
                 .join(','),
         );
+    };
     const allHrefs = NAV.flatMap((sec) => sec.items.map((i) => i.href)).filter((h): h is string => !!h);
     const matchLink = navMatcher(pathname, search, allHrefs);
     // Contacts & CRM and Settings stay highlighted on every page of their section.
@@ -141,7 +146,13 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
             <div className="flex h-14 items-center px-4">
                 <Logo dark />
             </div>
-            <div className="flex-1 overflow-y-auto px-3 pb-4">
+            <div ref={navBox} className="group/nav relative flex-1 overflow-y-auto px-3 pb-4">
+                {/* The current page's highlight slides from item to item (replaces the link's own once placed). */}
+                <span
+                    ref={navBar}
+                    aria-hidden
+                    className="pointer-events-none absolute top-0 left-0 rounded-lg bg-primary opacity-0 data-ready:transition-[transform,width,height,opacity] data-ready:duration-[240ms] data-ready:ease-[var(--ease-out)]"
+                />
                 {NAV.map((section) => {
                     const growth = me.growth?.tier === 'full';
                     const growthAny = growth || me.growth?.tier === 'chip';
@@ -183,6 +194,8 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                                     const Icon = item.icon;
                                     const owner = parentOf.get(item);
                                     if (owner && !isOpen(owner)) return null; // folded away
+                                    // Unfolded by a click just now: its sub-items fade down into place.
+                                    const unfolding = !!owner && opened === owner.label;
                                     const kids = childrenOf.get(item);
                                     const open = kids ? isOpen(item) : false;
                                     // Folded with the current page inside: a small dot keeps "where am I" visible.
@@ -261,15 +274,16 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                                     }
 
                                     return (
-                                        <li key={item.label} className={cn(nested, kids && 'relative')}>
+                                        <li key={item.label} className={cn(nested, kids && 'relative', unfolding && 'animate-expand-in')}>
                                             <Link
                                                 href={item.href}
                                                 onClick={onNavigate}
                                                 aria-current={active ? 'page' : undefined}
                                                 className={cn(
-                                                    'flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium transition-colors hover:bg-sidebar-2 hover:text-white',
+                                                    'relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium transition-colors duration-[180ms] hover:bg-sidebar-2 hover:text-white',
                                                     item.sub && 'text-[13px]',
-                                                    active && 'bg-primary font-semibold text-primary-foreground hover:bg-primary hover:text-primary-foreground',
+                                                    active &&
+                                                        'bg-primary font-semibold text-primary-foreground group-data-[indicator]/nav:bg-transparent hover:bg-primary hover:text-primary-foreground group-data-[indicator]/nav:hover:bg-transparent',
                                                 )}
                                             >
                                                 <Icon className="size-4" />

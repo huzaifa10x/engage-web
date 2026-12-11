@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+    ArrowDownIcon,
     ArrowLeftIcon,
     BellDotIcon,
     BotIcon,
@@ -36,6 +37,7 @@ import { IdentityLine, PHONE_SOURCE_LABEL, phoneHidden, PhoneHidden, TechnicalId
 import { useSession } from '@/components/app/session';
 import { useOpenContact } from '@/components/contacts/contact-sheet';
 import { Button } from '@/components/ui/button';
+import { CountPop } from '@/components/ui/count-pop';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -319,6 +321,23 @@ export function Thread({
         const newest = messages[messages.length - 1]?.timestamp;
         setLiveAfter({ id: conversationId, at: newest ? new Date(newest).getTime() : 0 });
     }
+
+    // Scrolled well up from the newest message: "Jump to latest" shows, with the customer messages
+    // that arrived since (set by the scroll handler, per chat).
+    const [far, setFar] = useState<{ id: string; since: number } | null>(null);
+    const away = far?.id === conversationId ? far : null;
+    const unseen = useMemo(
+        () => (away ? messages.filter((m) => m.direction === 'inbound' && !!m.timestamp && new Date(m.timestamp).getTime() > away.since).length : 0),
+        [away, messages],
+    );
+    const jumpToLatest = () => {
+        const el = scroller.current;
+        if (!el) return;
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.reduce-motion');
+        el.scrollTo({ top: el.scrollHeight, behavior: still ? 'auto' : 'smooth' });
+        pinnedToBottom.current = true;
+        setFar(null);
+    };
 
     // Keep the view pinned to the newest message unless the agent scrolled up to read history.
     useEffect(() => {
@@ -1043,130 +1062,159 @@ export function Thread({
                     </div>
                 </header>
 
-                <div
-                    ref={scroller}
-                    onScroll={(e) => {
-                        const el = e.currentTarget;
-                        pinnedToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-                    }}
-                    className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-8"
-                >
-                    {thread.hasNextPage && (
-                        <div className="mb-2 flex justify-center">
-                            <Button size="sm" variant="outline" onClick={() => thread.fetchNextPage()} disabled={thread.isFetchingNextPage}>
-                                {thread.isFetchingNextPage ? <Loader2Icon className="animate-spin" /> : null} Load earlier messages
-                            </Button>
-                        </div>
-                    )}
-                    {thread.isLoading && <Skeleton className="h-16 w-1/2" />}
-                    {timeline.map((item, i) => {
-                        const prevItem = timeline[i - 1];
-                        const newDay = !prevItem || new Date(prevItem.at).toDateString() !== new Date(item.at).toDateString();
-                        const day = newDay && item.at ? <DayLabel at={item.at} now={now} /> : null;
-                        if (item.kind === 'note')
-                            return (
-                                <Fragment key={`n-${item.note.id}`}>
-                                    {day}
-                                    <NoteLine note={item.note} />
-                                </Fragment>
-                            );
-                        if (item.kind === 'event')
-                            return (
-                                <Fragment key={`e-${item.event.id}`}>
-                                    {day}
-                                    <EventLine event={item.event} />
-                                </Fragment>
-                            );
-                        const m = item.message;
-                        const prev = !newDay && prevItem?.kind === 'message' ? prevItem.message : undefined;
-                        const grouped =
-                            !!prev &&
-                            prev.direction === m.direction &&
-                            prev.origin === m.origin &&
-                            prev.sent_by_membership_id === m.sent_by_membership_id &&
-                            !!m.timestamp &&
-                            !!prev.timestamp &&
-                            new Date(m.timestamp).getTime() - new Date(prev.timestamp).getTime() < 5 * 60_000;
-                        const author =
-                            m.direction !== 'outbound' || grouped
-                                ? null
-                                : m.origin === 'agent'
-                                  ? m.sent_by_membership_id === membership.id
-                                      ? 'You'
-                                      : (names.get(m.sent_by_membership_id ?? '') ?? 'Teammate')
-                                  : m.origin === 'automation' && m.automation !== 'consent'
-                                    ? `Automation · ${c.bot?.flow_name ?? 'Flow'}`
-                                    : null;
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                    <div
+                        ref={scroller}
+                        onScroll={(e) => {
+                            const el = e.currentTarget;
+                            const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+                            pinnedToBottom.current = gap < 80;
+                            if (gap > 320 && !away) setFar({ id: conversationId, since: Date.now() });
+                            else if (gap < 80 && away) setFar(null);
+                        }}
+                        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-8"
+                    >
+                        {thread.hasNextPage && (
+                            <div className="mb-2 flex justify-center">
+                                <Button size="sm" variant="outline" onClick={() => thread.fetchNextPage()} disabled={thread.isFetchingNextPage}>
+                                    {thread.isFetchingNextPage ? <Loader2Icon className="animate-spin" /> : null} Load earlier messages
+                                </Button>
+                            </div>
+                        )}
+                        {thread.isLoading && <Skeleton className="h-16 w-1/2" />}
+                        {timeline.map((item, i) => {
+                            const prevItem = timeline[i - 1];
+                            const newDay = !prevItem || new Date(prevItem.at).toDateString() !== new Date(item.at).toDateString();
+                            const day = newDay && item.at ? <DayLabel at={item.at} now={now} /> : null;
+                            if (item.kind === 'note')
+                                return (
+                                    <Fragment key={`n-${item.note.id}`}>
+                                        {day}
+                                        <NoteLine note={item.note} />
+                                    </Fragment>
+                                );
+                            if (item.kind === 'event')
+                                return (
+                                    <Fragment key={`e-${item.event.id}`}>
+                                        {day}
+                                        <EventLine event={item.event} />
+                                    </Fragment>
+                                );
+                            const m = item.message;
+                            const prev = !newDay && prevItem?.kind === 'message' ? prevItem.message : undefined;
+                            const grouped =
+                                !!prev &&
+                                prev.direction === m.direction &&
+                                prev.origin === m.origin &&
+                                prev.sent_by_membership_id === m.sent_by_membership_id &&
+                                !!m.timestamp &&
+                                !!prev.timestamp &&
+                                new Date(m.timestamp).getTime() - new Date(prev.timestamp).getTime() < 5 * 60_000;
+                            const author =
+                                m.direction !== 'outbound' || grouped
+                                    ? null
+                                    : m.origin === 'agent'
+                                      ? m.sent_by_membership_id === membership.id
+                                          ? 'You'
+                                          : (names.get(m.sent_by_membership_id ?? '') ?? 'Teammate')
+                                      : m.origin === 'automation' && m.automation !== 'consent'
+                                        ? `Automation · ${c.bot?.flow_name ?? 'Flow'}`
+                                        : null;
 
-                        return (
-                            <Fragment key={m.id}>
-                                {day}
-                                <div
-                                    id={`msg-${m.id}`}
-                                    className={cn(
-                                        'rounded-md data-focused:ring-2 data-focused:ring-primary/60 data-focused:ring-offset-2',
-                                        grouped ? '-mt-1' : 'mt-1.5',
-                                        liveAfter?.id === conversationId && !!m.timestamp && new Date(m.timestamp).getTime() > liveAfter.at && 'animate-msg-in',
-                                    )}
-                                >
-                                    <MessageBubble
-                                        grouped={grouped}
-                                        message={m}
-                                        quoted={m.reply_to_wamid ? (byWamid.get(m.reply_to_wamid) ?? null) : undefined}
-                                        authorLabel={author}
-                                        onReply={disabledReason || !replyOpen ? undefined : setReplyTo}
-                                        onRetry={
-                                            disabledReason
-                                                ? undefined
-                                                : async (msg) => {
-                                                      if (!replyOpen && msg.type !== 'template') {
-                                                          toast.error('Window closed since this failed. Send a template instead.');
-                                                          setMode('template');
-                                                          return;
+                            return (
+                                <Fragment key={m.id}>
+                                    {day}
+                                    <div
+                                        id={`msg-${m.id}`}
+                                        className={cn(
+                                            'rounded-md data-focused:ring-2 data-focused:ring-primary/60 data-focused:ring-offset-2',
+                                            grouped ? '-mt-1' : 'mt-1.5',
+                                            liveAfter?.id === conversationId &&
+                                                !!m.timestamp &&
+                                                new Date(m.timestamp).getTime() > liveAfter.at &&
+                                                'animate-msg-in',
+                                        )}
+                                    >
+                                        <MessageBubble
+                                            grouped={grouped}
+                                            message={m}
+                                            quoted={m.reply_to_wamid ? (byWamid.get(m.reply_to_wamid) ?? null) : undefined}
+                                            authorLabel={author}
+                                            onReply={disabledReason || !replyOpen ? undefined : setReplyTo}
+                                            onRetry={
+                                                disabledReason
+                                                    ? undefined
+                                                    : async (msg) => {
+                                                          if (!replyOpen && msg.type !== 'template') {
+                                                              toast.error('Window closed since this failed. Send a template instead.');
+                                                              setMode('template');
+                                                              return;
+                                                          }
+                                                          try {
+                                                              await api(`conversations/${c.id}/messages/${msg.id}/retry`, { method: 'POST' });
+                                                              toast.success('Sending again');
+                                                          } catch (e) {
+                                                              toast.error(errorMessage(e));
+                                                          } finally {
+                                                              refresh();
+                                                          }
                                                       }
-                                                      try {
-                                                          await api(`conversations/${c.id}/messages/${msg.id}/retry`, { method: 'POST' });
-                                                          toast.success('Sending again');
-                                                      } catch (e) {
-                                                          toast.error(errorMessage(e));
-                                                      } finally {
-                                                          refresh();
-                                                      }
-                                                  }
-                                        }
-                                        onTemplate={disabledReason ? undefined : () => setMode('template')}
-                                    />
-                                </div>
-                            </Fragment>
-                        );
-                    })}
-                    {/* Replies still on this phone: waiting for a connection, sending, or refused. */}
-                    {unsent.map((item) => (
-                        <OutboxBubble
-                            key={item.id}
-                            item={item}
-                            onEdit={() => {
-                                // The text goes back into the reply box first, then the unsent reply is removed.
-                                composer.current?.restore(item.body);
-                                setMode('reply');
-                                outbox.remove(item.id);
-                            }}
-                            onRetry={() => {
-                                // The 24-hour window closed since: keep the text, offer a template.
-                                if (!replyOpen) {
+                                            }
+                                            onTemplate={disabledReason ? undefined : () => setMode('template')}
+                                        />
+                                    </div>
+                                </Fragment>
+                            );
+                        })}
+                        {/* Replies still on this phone: waiting for a connection, sending, or refused. */}
+                        {unsent.map((item) => (
+                            <OutboxBubble
+                                key={item.id}
+                                item={item}
+                                onEdit={() => {
+                                    // The text goes back into the reply box first, then the unsent reply is removed.
                                     composer.current?.restore(item.body);
+                                    setMode('reply');
                                     outbox.remove(item.id);
-                                    setMode('template');
-                                    toast.message('The 24-hour window has closed', {
-                                        description: 'Your text is kept in the reply box. Send a template to reach them.',
-                                    });
-                                    return;
-                                }
-                                outbox.update(item.id, { state: 'waiting', error: null });
-                                void flushOutbox();
-                            }}
-                        />
-                    ))}
+                                }}
+                                onRetry={() => {
+                                    // The 24-hour window closed since: keep the text, offer a template.
+                                    if (!replyOpen) {
+                                        composer.current?.restore(item.body);
+                                        outbox.remove(item.id);
+                                        setMode('template');
+                                        toast.message('The 24-hour window has closed', {
+                                            description: 'Your text is kept in the reply box. Send a template to reach them.',
+                                        });
+                                        return;
+                                    }
+                                    outbox.update(item.id, { state: 'waiting', error: null });
+                                    void flushOutbox();
+                                }}
+                            />
+                        ))}
+                    </div>
+                    {away && (
+                        <button
+                            type="button"
+                            onClick={jumpToLatest}
+                            className="absolute right-4 bottom-3 inline-flex animate-in items-center gap-1.5 rounded-full border bg-card py-1.5 pr-3.5 pl-2.5 text-[12.5px] font-semibold shadow-[0_4px_14px_rgba(15,23,42,.14)] transition-[background-color,transform] duration-[120ms] fade-in-0 zoom-in-90 hover:bg-muted active:scale-[.97] sm:right-8"
+                            aria-label={unseen > 0 ? `Jump to latest: ${unseen} new message${unseen === 1 ? '' : 's'}` : 'Jump to latest'}
+                        >
+                            <ArrowDownIcon className="size-4" aria-hidden />
+                            {unseen > 0 ? (
+                                <>
+                                    <CountPop
+                                        value={unseen}
+                                        className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11.5px] leading-5 text-primary-foreground tabular-nums"
+                                    />
+                                    new
+                                </>
+                            ) : (
+                                'Latest'
+                            )}
+                        </button>
+                    )}
                 </div>
 
                 <Composer

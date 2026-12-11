@@ -319,7 +319,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                     {numbers
                         .filter((n) => n.id === qualityOpen)
                         .map((n) => (
-                            <div key={`quality-${n.id}`} className="border-t px-5 py-4">
+                            <div key={`quality-${n.id}`} className="animate-expand-in border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     Quality and limits · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
@@ -329,7 +329,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                     {numbers
                         .filter((n) => n.id === profileOpen)
                         .map((n) => (
-                            <div key={`profile-${n.id}`} className="border-t px-5 py-4">
+                            <div key={`profile-${n.id}`} className="animate-expand-in border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     Business profile checklist · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
@@ -339,7 +339,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                     {numbers
                         .filter((n) => n.id === linksOpen)
                         .map((n) => (
-                            <div key={`links-${n.id}`} className="border-t px-5 py-4">
+                            <div key={`links-${n.id}`} className="animate-expand-in border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     Links and QR codes · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
@@ -349,7 +349,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                     {numbers
                         .filter((n) => n.id === usernameOpen)
                         .map((n) => (
-                            <div key={`username-${n.id}`} className="border-t px-5 py-4">
+                            <div key={`username-${n.id}`} className="animate-expand-in border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     WhatsApp username · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
