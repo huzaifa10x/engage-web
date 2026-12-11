@@ -360,6 +360,44 @@
     animation: expand-in var(--dur-base) var(--ease-out) both;
 }
 /*
+ * <Fold>: grows from 0 to its full height (grid rows 0fr → 1fr, no measuring), its content fading
+ * in just behind. Shut, the content fades out quickly first and the fold is inert (out of the tab
+ * order). The reduced-motion rules above make both instant.
+ */
+.fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--dur-base) var(--ease-out);
+}
+.fold > * {
+    min-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity var(--dur-fast) var(--ease-in);
+}
+.fold[data-open] {
+    grid-template-rows: 1fr;
+}
+.fold[data-open] > * {
+    opacity: 1;
+    transition: opacity var(--dur-base) var(--ease-out) 40ms;
+}
+/* Shut and settled: hidden outright, so nothing inside is found by find-in-page or read out. */
+.fold:not([data-open]) > * {
+    visibility: hidden;
+    transition:
+        opacity var(--dur-fast) var(--ease-in),
+        visibility 0s linear var(--dur-base);
+}
+.reduce-motion .fold > * {
+    transition-delay: 0s !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .fold > * {
+        transition-delay: 0s !important;
+    }
+}
+/*
  * Every <details> (contact fields, panel sections, settings groups) opens and closes smoothly where
  * the browser can animate to "auto" height; elsewhere it opens instantly, as before.
  */
@@ -454,7 +492,74 @@
     }
     /* The rest of the screen (menu, header) does not cross-fade: it is the same on both pages. */
     :root:active-view-transition-type(nav-forward, nav-back)::view-transition-old(root),
-    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-new(root) {
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-new(root),
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-old(menu),
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-new(menu),
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-old(app-content),
+    :root:active-view-transition-type(nav-forward, nav-back)::view-transition-new(app-content) {
+        animation: none;
+    }
+
+    /*
+     * Menu fold (withViewTransition('menu')): full menu ↔ icon rail ↔ hidden.
+     * The menu box and the content beside it morph between their old and new size and place. No
+     * snapshot is ever scaled: each is drawn at its real size from the top-left corner and clipped
+     * by its box, so labels never squash and icons stay where they are (left-aligned in both).
+     * The old menu (labels and all) fades out within 60 ms; the new one fades in from 50 ms, once the
+     * box has mostly moved (the ease-out front-loads it). The content does not cross-fade: its new look slides into place.
+     */
+    [data-vt-menu] {
+        view-transition-name: menu;
+    }
+    [data-vt-content] {
+        view-transition-name: app-content;
+    }
+    :root:active-view-transition-type(menu)::view-transition-group(*) {
+        animation-duration: var(--dur-base);
+        animation-timing-function: var(--ease-out);
+    }
+    :root:active-view-transition-type(menu)::view-transition-group(menu),
+    :root:active-view-transition-type(menu)::view-transition-group(app-content),
+    :root:active-view-transition-type(menu)::view-transition-group(page) {
+        overflow: clip;
+    }
+    :root:active-view-transition-type(menu)::view-transition-group(menu) {
+        background: var(--sidebar);
+    }
+    :root:active-view-transition-type(menu)::view-transition-old(*),
+    :root:active-view-transition-type(menu)::view-transition-new(*) {
+        width: 100%;
+        height: 100%;
+        object-fit: none;
+        object-position: left top;
+    }
+    :root:active-view-transition-type(menu)::view-transition-old(menu) {
+        animation: 60ms var(--ease-in) both vt-fade reverse;
+    }
+    :root:active-view-transition-type(menu)::view-transition-new(menu) {
+        animation: var(--dur-fast) var(--ease-out) 50ms both vt-fade;
+    }
+    /* Shown from hidden, or hidden: the menu slides in from (or out to) the left edge. */
+    :root:active-view-transition-type(menu)::view-transition-new(menu):only-child {
+        --vt-offset: -100%;
+        animation:
+            var(--dur-base) var(--ease-out) both vt-slide,
+            var(--dur-fast) var(--ease-out) 40ms both vt-fade;
+    }
+    :root:active-view-transition-type(menu)::view-transition-old(menu):only-child {
+        --vt-offset: -100%;
+        animation:
+            var(--dur-base) var(--ease-out) both vt-slide-out,
+            var(--dur-fast) var(--ease-in) both vt-fade reverse;
+    }
+    :root:active-view-transition-type(menu)::view-transition-old(app-content),
+    :root:active-view-transition-type(menu)::view-transition-old(page) {
+        display: none;
+    }
+    :root:active-view-transition-type(menu)::view-transition-new(app-content),
+    :root:active-view-transition-type(menu)::view-transition-new(page),
+    :root:active-view-transition-type(menu)::view-transition-old(root),
+    :root:active-view-transition-type(menu)::view-transition-new(root) {
         animation: none;
     }
 }

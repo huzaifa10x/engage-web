@@ -1,11 +1,46 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { flushSync } from 'react-dom';
 
 type Direction = 'forward' | 'back';
 type ViewTransitionDocument = Document & {
     startViewTransition?: (options: { update: () => Promise<void>; types: string[] }) => unknown;
 };
+
+/**
+ * No view transition: a phone (it has its own motion), reduced motion (the phone or computer
+ * setting, or More › Reduce motion), or a browser without view transitions. Then changes are instant.
+ */
+function calm(doc: ViewTransitionDocument) {
+    return (
+        !window.matchMedia('(min-width: 1024px)').matches ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        document.documentElement.classList.contains('reduce-motion') ||
+        typeof doc.startViewTransition !== 'function'
+    );
+}
+
+/**
+ * Runs a state change (e.g. the menu folding to icons) as a typed view transition: the browser
+ * snapshots the screen, the change is applied synchronously, and CSS for that type animates between.
+ * Without support (or a browser with view transitions but no types) the change is applied instantly.
+ */
+export function withViewTransition(type: string, update: () => void) {
+    const doc = document as ViewTransitionDocument;
+    if (calm(doc)) return update();
+    try {
+        doc.startViewTransition?.({
+            types: [type],
+            update: () => {
+                flushSync(update);
+                return Promise.resolve();
+            },
+        });
+    } catch {
+        update();
+    }
+}
 
 /**
  * Phase 5 motion (computers only): going into a record (list → detail) the page area slides a
@@ -20,12 +55,7 @@ export function useTransitionNav() {
 
     return (href: string, direction: Direction) => {
         const doc = document as ViewTransitionDocument;
-        const calm =
-            !window.matchMedia('(min-width: 1024px)').matches ||
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-            document.documentElement.classList.contains('reduce-motion') ||
-            typeof doc.startViewTransition !== 'function';
-        if (calm) return router.push(href);
+        if (calm(doc)) return router.push(href);
 
         const from = location.pathname + location.search;
         try {

@@ -18,6 +18,7 @@ import { ChannelDisconnectedBanner, ImpersonationBanner, PaymentFailedBanner, Tr
 import { MobileTabBar, TABS } from './mobile-tab-bar';
 import { OfflineBar } from './offline-bar';
 import { OutboxRunner } from './outbox-runner';
+import { withViewTransition } from './page-transition';
 import { PushBridge } from './push-bridge';
 import { ActivityPing, AvailabilitySwitch } from './availability';
 import { NotificationBell } from './notification-bell';
@@ -95,26 +96,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className={cn('flex flex-col', fullBleed ? 'h-dvh overflow-hidden' : 'min-h-dvh')}>
                     <ImpersonationBanner />
                     <div className={cn('flex flex-1', fullBleed && 'min-h-0')}>
+                        {/* data-vt-menu / data-vt-content: named for the menu's fold animation (computers only). */}
                         {rail ? (
-                            <aside className="sticky top-0 hidden h-dvh shrink-0 lg:block">
+                            <aside data-vt-menu className="sticky top-0 hidden h-dvh shrink-0 lg:block">
                                 <Sidebar rail />
                             </aside>
                         ) : (
                             !menuHidden && (
-                                <aside className="sticky top-0 hidden h-dvh shrink-0 lg:block">
+                                <aside data-vt-menu className="sticky top-0 hidden h-dvh shrink-0 lg:block">
                                     <Sidebar />
                                 </aside>
                             )
                         )}
 
-                        <div className="flex min-w-0 flex-1 flex-col">
+                        <div data-vt-content className="flex min-w-0 flex-1 flex-col">
                             {/* On phones the top bar sits below the notch; the bottom tab bar (More) replaces the menu. */}
                             <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b bg-card/95 px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-6">
                                 <Button
                                     size="icon-sm"
                                     variant="ghost"
                                     className="hidden lg:inline-flex"
-                                    onClick={toggleMenu}
+                                    onClick={() => withViewTransition('menu', toggleMenu)}
                                     aria-label={menuHidden ? 'Show the full menu' : 'Hide the menu'}
                                     aria-pressed={menuHidden}
                                     title={menuHidden ? 'Show the full menu' : 'Hide the menu for more room'}
@@ -126,7 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                         size="icon-sm"
                                         variant="ghost"
                                         className="hidden lg:inline-flex"
-                                        onClick={() => setPinned(!pinned)}
+                                        onClick={() => withViewTransition('menu', () => setPinned(!pinned))}
                                         aria-pressed={pinned}
                                         aria-label={pinned ? 'Unpin the menu' : 'Pin the menu open'}
                                         title={

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useSession } from '@/components/app/session';
 import { ChangeStageButton } from '@/components/contacts/change-stage-dialog';
 import { StageBadge } from '@/components/contacts/stage-badge';
+import { Fold } from '@/components/ui/fold';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateTime, humanize } from '@/lib/format';
@@ -259,11 +260,11 @@ function JourneyRow({ step: s }: { step: Step }) {
                 </span>
                 <ChevronDownIcon className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
             </button>
-            {open && (
-                <div className="animate-expand-in mt-2 rounded-md border bg-muted/40 p-2.5">
+            <Fold open={open}>
+                <div className="mt-2 rounded-md border bg-muted/40 p-2.5">
                     <Rows rows={evidenceRows(s.evidence)} />
                 </div>
-            )}
+            </Fold>
         </li>
     );
 }

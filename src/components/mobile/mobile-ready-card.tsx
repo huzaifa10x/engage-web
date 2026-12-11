@@ -13,6 +13,7 @@ import { api, errorMessage } from '@/lib/api';
 import { canPrompt, isInstalled, onInstallChange, platform, promptInstall } from '@/lib/install';
 import { REPLIED_KEY } from '@/lib/outbox';
 import { currentSubscription, enablePush, permission, pushSupport } from '@/lib/push';
+import { Fold } from '@/components/ui/fold';
 import { cn } from '@/lib/utils';
 
 const HOW: Record<string, string> = {
@@ -138,55 +139,53 @@ export function MobileReadyCard() {
                 </span>
                 <ChevronDownIcon className={cn('size-4 shrink-0 text-muted-foreground transition-transform', !open && '-rotate-90')} aria-hidden />
             </button>
-            {open && (
-                <>
-                    <ol className="animate-expand-in mt-3 grid gap-1.5">
-                        {steps.map((s) => (
-                            <li key={s.key} className="flex items-center gap-2.5 text-[13.5px]">
-                                <span
-                                    className={cn(
-                                        'grid size-5 shrink-0 place-items-center rounded-full border',
-                                        s.done ? 'border-good bg-good text-white' : 'border-line-2 text-transparent',
-                                    )}
-                                >
-                                    <CheckIcon className="size-3" aria-hidden />
-                                </span>
-                                <span className={cn(s.done && 'text-muted-foreground line-through')}>{s.label}</span>
-                            </li>
-                        ))}
-                    </ol>
-                    {how && next && (next.key === 'install' || env.support !== 'supported') && (
-                        <p className="mt-3 rounded-xl bg-muted p-3 text-[13px]">
-                            {next.key === 'install' || env.support === 'needs-install'
-                                ? HOW[platform()]
-                                : 'This browser can’t show notifications. Use Chrome on Android, or the installed app on iPhone.'}
-                        </p>
-                    )}
-                    <div className="mt-3 flex items-center gap-2">
-                        {cta && (
-                            <button
-                                type="button"
-                                onClick={act}
-                                disabled={busy !== null}
-                                className="h-9 rounded-[10px] bg-primary px-3.5 text-[13px] font-bold text-primary-foreground active:scale-[.97]"
+            <Fold open={open}>
+                <ol className="mt-3 grid gap-1.5">
+                    {steps.map((s) => (
+                        <li key={s.key} className="flex items-center gap-2.5 text-[13.5px]">
+                            <span
+                                className={cn(
+                                    'grid size-5 shrink-0 place-items-center rounded-full border',
+                                    s.done ? 'border-good bg-good text-white' : 'border-line-2 text-transparent',
+                                )}
                             >
-                                {busy ? '…' : cta}
-                            </button>
-                        )}
-                        {next?.key === 'reply' && (
-                            <Link
-                                href="/inbox?tab=needs_reply"
-                                className="inline-flex h-9 items-center rounded-[10px] bg-primary px-3.5 text-[13px] font-bold text-primary-foreground"
-                            >
-                                Reply to a customer
-                            </Link>
-                        )}
-                        <button type="button" onClick={() => setHidden(true)} className="ml-auto h-9 px-2 text-[13px] font-semibold text-muted-foreground">
-                            {done === 5 ? 'Hide' : 'Not now'}
+                                <CheckIcon className="size-3" aria-hidden />
+                            </span>
+                            <span className={cn(s.done && 'text-muted-foreground line-through')}>{s.label}</span>
+                        </li>
+                    ))}
+                </ol>
+                {how && next && (next.key === 'install' || env.support !== 'supported') && (
+                    <p className="mt-3 rounded-xl bg-muted p-3 text-[13px]">
+                        {next.key === 'install' || env.support === 'needs-install'
+                            ? HOW[platform()]
+                            : 'This browser can’t show notifications. Use Chrome on Android, or the installed app on iPhone.'}
+                    </p>
+                )}
+                <div className="mt-3 flex items-center gap-2">
+                    {cta && (
+                        <button
+                            type="button"
+                            onClick={act}
+                            disabled={busy !== null}
+                            className="h-9 rounded-[10px] bg-primary px-3.5 text-[13px] font-bold text-primary-foreground active:scale-[.97]"
+                        >
+                            {busy ? '…' : cta}
                         </button>
-                    </div>
-                </>
-            )}
+                    )}
+                    {next?.key === 'reply' && (
+                        <Link
+                            href="/inbox?tab=needs_reply"
+                            className="inline-flex h-9 items-center rounded-[10px] bg-primary px-3.5 text-[13px] font-bold text-primary-foreground"
+                        >
+                            Reply to a customer
+                        </Link>
+                    )}
+                    <button type="button" onClick={() => setHidden(true)} className="ml-auto h-9 px-2 text-[13px] font-semibold text-muted-foreground">
+                        {done === 5 ? 'Hide' : 'Not now'}
+                    </button>
+                </div>
+            </Fold>
             <InstallGuide open={guide} onOpenChange={setGuide} />
         </section>
     );

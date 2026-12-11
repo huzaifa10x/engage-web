@@ -3,9 +3,10 @@
 import { ChevronDownIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Fragment, Suspense, useState } from 'react';
 
 import { Logo, LogoMark } from '@/components/brand/logo';
+import { Fold } from '@/components/ui/fold';
 import { useSlidingIndicator } from '@/hooks/use-sliding-indicator';
 import { useStored } from '@/hooks/use-stored';
 import { cn } from '@/lib/utils';
@@ -57,10 +58,8 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
     // or as the person last left them (remembered in this browser).
     const [storedGroups, setStoredGroups] = useStored<string>('engage:nav:groups', '');
     const groups = parseGroups(storedGroups);
-    const { container: navBox, indicator: navBar } = useSlidingIndicator('a[aria-current="page"]', !rail);
-    const [opened, setOpened] = useState<string | null>(null);
+    const { container: navBox, indicator: navBar } = useSlidingIndicator('a[aria-current="page"]:not([inert] *)', !rail);
     const setGroup = (label: string, open: boolean) => {
-        setOpened(open ? label : null);
         setStoredGroups(
             Object.entries({ ...groups, [label]: open })
                 .map(([k, v]) => `${k}:${v ? 1 : 0}`)
@@ -185,130 +184,148 @@ function SidebarMenu({ onNavigate, rail = false, search }: { onNavigate?: () => 
                         }
                     }
                     const isOpen = (p: NavItem) => groups[p.label] ?? (childrenOf.get(p) ?? []).some((c) => matches(c.href));
+                    const foldId = (p: NavItem) => `nav-group-${p.label.replace(/\W+/g, '-').toLowerCase()}`;
 
                     return (
                         <div key={section.title} className="mt-4">
                             <p className="px-2 pb-1.5 text-[11px] font-semibold tracking-wider text-sidebar-muted uppercase">{section.title}</p>
                             <ul className="grid gap-0.5">
-                                {items.map((item) => {
-                                    const Icon = item.icon;
-                                    const owner = parentOf.get(item);
-                                    if (owner && !isOpen(owner)) return null; // folded away
-                                    // Unfolded by a click just now: its sub-items fade down into place.
-                                    const unfolding = !!owner && opened === owner.label;
-                                    const kids = childrenOf.get(item);
-                                    const open = kids ? isOpen(item) : false;
-                                    // Folded with the current page inside: a small dot keeps "where am I" visible.
-                                    const hiddenHere = !!kids && !open && kids.some((c) => matches(c.href));
-                                    const here = hiddenHere ? (
-                                        <span className="size-1.5 rounded-full bg-primary" aria-label="Current page is in this group" />
-                                    ) : null;
-                                    const toggle = kids ? (
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.preventDefault();
-                                                e.stopPropagation();
-                                                setGroup(item.label, !open);
-                                            }}
-                                            aria-expanded={open}
-                                            aria-label={`${open ? 'Collapse' : 'Expand'} ${item.label}`}
-                                            className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-sidebar-muted transition-colors hover:bg-white/10 hover:text-white"
-                                        >
-                                            <ChevronDownIcon className={cn('size-4 transition-transform', !open && '-rotate-90')} />
-                                        </button>
-                                    ) : null;
-                                    // The most specific link wins: /insights/marketing highlights Marketing, not Messages & Team.
-                                    const deeper = items.some(
-                                        (o) =>
-                                            o !== item &&
-                                            o.href &&
-                                            o.href.length > (item.href?.length ?? 0) &&
-                                            matches(o.href) &&
-                                            o.href.startsWith(item.href ?? ''),
-                                    );
-                                    const active = matches(item.href) && !deeper;
+                                {items.map((top) => {
+                                    if (parentOf.has(top)) return null; // drawn inside its group's fold below
+                                    const subs = childrenOf.get(top);
+                                    if (!subs) return renderItem(top);
 
-                                    if (item.heading) {
-                                        // A group label: the whole row folds and unfolds its sub-items.
-                                        return (
-                                            <li key={item.label}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => kids && setGroup(item.label, !open)}
-                                                    aria-expanded={kids ? open : undefined}
-                                                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] font-semibold text-white transition-colors hover:bg-sidebar-2"
-                                                >
-                                                    <Icon className="size-4" />
-                                                    <span className="flex-1">{item.label}</span>
-                                                    {here}
-                                                    {kids && (
-                                                        <ChevronDownIcon
-                                                            className={cn('size-4 text-sidebar-muted transition-transform', !open && '-rotate-90')}
-                                                        />
-                                                    )}
-                                                </button>
-                                            </li>
-                                        );
-                                    }
-
-                                    // Sub-items sit under their parent (Growth Hub › Leads, Tracking Setup; Analytics ›
-                                    // Marketing) with a guide line, so the nesting is visible.
-                                    const nested = item.sub ? '-mt-0.5 ml-[17px] border-l border-white/15 pt-0.5 pl-2' : undefined;
-
-                                    if (!item.href) {
-                                        return (
-                                            <li key={item.label} className={nested}>
-                                                <span
-                                                    className={cn(
-                                                        'flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px] text-sidebar-muted',
-                                                    )}
-                                                    title="Coming soon"
-                                                >
-                                                    <Icon className="size-4" />
-                                                    <span className="flex-1">{item.label}</span>
-                                                    <span className="rounded bg-sidebar-2 px-1.5 py-0.5 text-[10px] font-semibold">Soon</span>
-                                                </span>
-                                            </li>
-                                        );
-                                    }
-
+                                    // The group's sub-items fold open and shut smoothly; shut, they are inert
+                                    // (out of the tab order) and the highlight does not stop on them.
                                     return (
-                                        <li key={item.label} className={cn(nested, kids && 'relative', unfolding && 'animate-expand-in')}>
-                                            <Link
-                                                href={item.href}
-                                                onClick={onNavigate}
-                                                aria-current={active ? 'page' : undefined}
-                                                className={cn(
-                                                    'relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium transition-colors duration-[180ms] hover:bg-sidebar-2 hover:text-white',
-                                                    item.sub && 'text-[13px]',
-                                                    active &&
-                                                        'bg-primary font-semibold text-primary-foreground group-data-[indicator]/nav:bg-transparent hover:bg-primary hover:text-primary-foreground group-data-[indicator]/nav:hover:bg-transparent',
-                                                )}
-                                            >
-                                                <Icon className="size-4" />
-                                                {item.label}
-                                                {item.pro && showPro && (
-                                                    <span
-                                                        className="ml-auto rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
-                                                        title="Included in the Pro plan"
-                                                    >
-                                                        Pro
-                                                    </span>
-                                                )}
-                                                {item.preview && (
-                                                    <span
-                                                        className="ml-auto rounded bg-sidebar-2 px-1.5 py-0.5 text-[10px] font-semibold"
-                                                        title="In review: hidden in production"
-                                                    >
-                                                        Preview
-                                                    </span>
-                                                )}
-                                                {here && <span className="mr-6 ml-auto">{here}</span>}
-                                            </Link>
-                                            {toggle}
-                                        </li>
+                                        <Fragment key={top.label}>
+                                            {renderItem(top)}
+                                            <li className="-mt-0.5">
+                                                <Fold open={isOpen(top)} id={foldId(top)}>
+                                                    <ul className="grid gap-0.5 pt-0.5">{subs.map(renderItem)}</ul>
+                                                </Fold>
+                                            </li>
+                                        </Fragment>
                                     );
+
+                                    function renderItem(item: NavItem) {
+                                        const Icon = item.icon;
+                                        const kids = childrenOf.get(item);
+                                        const open = kids ? isOpen(item) : false;
+                                        // Folded with the current page inside: a small dot keeps "where am I" visible.
+                                        const hiddenHere = !!kids && !open && kids.some((c) => matches(c.href));
+                                        const here = hiddenHere ? (
+                                            <span className="size-1.5 rounded-full bg-primary" aria-label="Current page is in this group" />
+                                        ) : null;
+                                        const toggle = kids ? (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.preventDefault();
+                                                    e.stopPropagation();
+                                                    setGroup(item.label, !open);
+                                                }}
+                                                aria-expanded={open}
+                                                aria-controls={foldId(item)}
+                                                aria-label={`${open ? 'Collapse' : 'Expand'} ${item.label}`}
+                                                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-sidebar-muted transition-colors hover:bg-white/10 hover:text-white"
+                                            >
+                                                <ChevronDownIcon className={cn('size-4 transition-transform', !open && '-rotate-90')} />
+                                            </button>
+                                        ) : null;
+                                        // The most specific link wins: /insights/marketing highlights Marketing, not Messages & Team.
+                                        const deeper = items.some(
+                                            (o) =>
+                                                o !== item &&
+                                                o.href &&
+                                                o.href.length > (item.href?.length ?? 0) &&
+                                                matches(o.href) &&
+                                                o.href.startsWith(item.href ?? ''),
+                                        );
+                                        const active = matches(item.href) && !deeper;
+
+                                        if (item.heading) {
+                                            // A group label: the whole row folds and unfolds its sub-items.
+                                            return (
+                                                <li key={item.label}>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => kids && setGroup(item.label, !open)}
+                                                        aria-expanded={kids ? open : undefined}
+                                                        aria-controls={kids ? foldId(item) : undefined}
+                                                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13.5px] font-semibold text-white transition-colors hover:bg-sidebar-2"
+                                                    >
+                                                        <Icon className="size-4" />
+                                                        <span className="flex-1">{item.label}</span>
+                                                        {here}
+                                                        {kids && (
+                                                            <ChevronDownIcon
+                                                                className={cn('size-4 text-sidebar-muted transition-transform', !open && '-rotate-90')}
+                                                            />
+                                                        )}
+                                                    </button>
+                                                </li>
+                                            );
+                                        }
+
+                                        // Sub-items sit under their parent (Growth Hub › Leads, Tracking Setup; Analytics ›
+                                        // Marketing) with a guide line, so the nesting is visible.
+                                        const nested = item.sub ? '-mt-0.5 ml-[17px] border-l border-white/15 pt-0.5 pl-2' : undefined;
+
+                                        if (!item.href) {
+                                            return (
+                                                <li key={item.label} className={nested}>
+                                                    <span
+                                                        className={cn(
+                                                            'flex cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-[13.5px] text-sidebar-muted',
+                                                        )}
+                                                        title="Coming soon"
+                                                    >
+                                                        <Icon className="size-4" />
+                                                        <span className="flex-1">{item.label}</span>
+                                                        <span className="rounded bg-sidebar-2 px-1.5 py-0.5 text-[10px] font-semibold">Soon</span>
+                                                    </span>
+                                                </li>
+                                            );
+                                        }
+
+                                        return (
+                                            <li key={item.label} className={cn(nested, kids && 'relative')}>
+                                                <Link
+                                                    href={item.href}
+                                                    onClick={onNavigate}
+                                                    aria-current={active ? 'page' : undefined}
+                                                    className={cn(
+                                                        'relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] font-medium transition-colors duration-[180ms] hover:bg-sidebar-2 hover:text-white',
+                                                        item.sub && 'text-[13px]',
+                                                        active &&
+                                                            'bg-primary font-semibold text-primary-foreground group-data-[indicator]/nav:bg-transparent hover:bg-primary hover:text-primary-foreground group-data-[indicator]/nav:hover:bg-transparent',
+                                                    )}
+                                                >
+                                                    <Icon className="size-4" />
+                                                    {item.label}
+                                                    {item.pro && showPro && (
+                                                        <span
+                                                            className="ml-auto rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-semibold text-primary"
+                                                            title="Included in the Pro plan"
+                                                        >
+                                                            Pro
+                                                        </span>
+                                                    )}
+                                                    {item.preview && (
+                                                        <span
+                                                            className="ml-auto rounded bg-sidebar-2 px-1.5 py-0.5 text-[10px] font-semibold"
+                                                            title="In review: hidden in production"
+                                                        >
+                                                            Preview
+                                                        </span>
+                                                    )}
+                                                    {here && <span className="mr-6 ml-auto">{here}</span>}
+                                                </Link>
+                                                {toggle}
+                                            </li>
+                                        );
+                                    }
                                 })}
                             </ul>
                         </div>

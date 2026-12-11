@@ -42,13 +42,45 @@ export function useSlidingIndicator<C extends HTMLElement = HTMLDivElement>(sele
             box.dataset.indicator = 'true';
         };
 
+        // While a fold in the list opens or shuts (grid rows, see <Fold>), the items under it move every
+        // frame: the bar follows them frame by frame instead of trailing behind on its own transition.
+        let frame = 0;
+        let folding = 0;
+        const follow = () => {
+            place();
+            frame = requestAnimationFrame(follow);
+        };
+        const foldStart = (e: TransitionEvent) => {
+            if (e.propertyName !== 'grid-template-rows') return;
+            if (folding++ === 0) {
+                bar.style.transition = 'opacity 240ms';
+                follow();
+            }
+        };
+        const foldEnd = (e: TransitionEvent) => {
+            if (e.propertyName !== 'grid-template-rows' || folding === 0) return;
+            if (--folding === 0) {
+                cancelAnimationFrame(frame);
+                place();
+                bar.style.transition = '';
+            }
+        };
+        box.addEventListener('transitionrun', foldStart);
+        box.addEventListener('transitionend', foldEnd);
+        box.addEventListener('transitioncancel', foldEnd);
+
         place();
         const resize = new ResizeObserver(place);
         resize.observe(box);
         const changes = new MutationObserver(place);
-        changes.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'aria-current'] });
+        changes.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-state', 'aria-current', 'inert'] });
 
         return () => {
+            cancelAnimationFrame(frame);
+            box.removeEventListener('transitionrun', foldStart);
+            box.removeEventListener('transitionend', foldEnd);
+            box.removeEventListener('transitioncancel', foldEnd);
+            bar.style.transition = '';
             resize.disconnect();
             changes.disconnect();
             delete box.dataset.indicator;

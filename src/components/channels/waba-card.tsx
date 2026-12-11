@@ -23,6 +23,7 @@ import { ProfileChecklist } from '@/components/channels/profile-checklist';
 import { QualityPanel } from '@/components/channels/quality-panel';
 import { UsernameCard } from '@/components/channels/username-card';
 import { SyncProgress, syncSummary } from '@/components/channels/sync-progress';
+import { Fold } from '@/components/ui/fold';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -240,6 +241,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                                                 type="button"
                                                 className="mt-1 block text-[12px] text-info underline-offset-2 hover:underline"
                                                 aria-expanded={profileOpen === n.id}
+                                                aria-controls={`profile-${n.id}`}
                                                 onClick={() => setProfileOpen(profileOpen === n.id ? null : n.id)}
                                             >
                                                 {profileOpen === n.id ? 'Hide profile checklist' : 'Profile checklist'}
@@ -250,6 +252,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                                                 type="button"
                                                 className="mt-1 block text-[12px] text-info underline-offset-2 hover:underline"
                                                 aria-expanded={linksOpen === n.id}
+                                                aria-controls={`links-${n.id}`}
                                                 onClick={() => setLinksOpen(linksOpen === n.id ? null : n.id)}
                                             >
                                                 {linksOpen === n.id ? 'Hide links and QR codes' : 'Links and QR codes'}
@@ -260,6 +263,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                                                 type="button"
                                                 className="mt-1 block text-[12px] text-info underline-offset-2 hover:underline"
                                                 aria-expanded={usernameOpen === n.id}
+                                                aria-controls={`username-${n.id}`}
                                                 onClick={() => setUsernameOpen(usernameOpen === n.id ? null : n.id)}
                                             >
                                                 {usernameOpen === n.id ? 'Hide WhatsApp username' : 'WhatsApp username'}
@@ -275,6 +279,7 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                                                 type="button"
                                                 className="mt-1 block text-[12px] text-info underline-offset-2 hover:underline"
                                                 aria-expanded={qualityOpen === n.id}
+                                                aria-controls={`quality-${n.id}`}
                                                 onClick={() => setQualityOpen(qualityOpen === n.id ? null : n.id)}
                                             >
                                                 {qualityOpen === n.id ? 'Hide quality and limits' : 'Quality and limits'}
@@ -317,44 +322,44 @@ export function WabaCard({ waba, canManage }: { waba: WabaAccount; canManage: bo
                         </TableBody>
                     </Table>
                     {numbers
-                        .filter((n) => n.id === qualityOpen)
+                        .filter((n) => n.status === 'connected')
                         .map((n) => (
-                            <div key={`quality-${n.id}`} className="animate-expand-in border-t px-5 py-4">
+                            <Fold key={`quality-${n.id}`} id={`quality-${n.id}`} open={qualityOpen === n.id} innerClassName="border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     Quality and limits · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
                                 <QualityPanel numberId={n.id} />
-                            </div>
+                            </Fold>
                         ))}
                     {numbers
-                        .filter((n) => n.id === profileOpen)
+                        .filter((n) => n.status === 'connected')
                         .map((n) => (
-                            <div key={`profile-${n.id}`} className="animate-expand-in border-t px-5 py-4">
+                            <Fold key={`profile-${n.id}`} id={`profile-${n.id}`} open={profileOpen === n.id} innerClassName="border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     Business profile checklist · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
                                 <ProfileChecklist numberId={n.id} />
-                            </div>
+                            </Fold>
                         ))}
                     {numbers
-                        .filter((n) => n.id === linksOpen)
+                        .filter((n) => n.status === 'connected')
                         .map((n) => (
-                            <div key={`links-${n.id}`} className="animate-expand-in border-t px-5 py-4">
+                            <Fold key={`links-${n.id}`} id={`links-${n.id}`} open={linksOpen === n.id} innerClassName="border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     Links and QR codes · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
                                 <LinksPanel numberId={n.id} canManage={canManage} />
-                            </div>
+                            </Fold>
                         ))}
                     {numbers
-                        .filter((n) => n.id === usernameOpen)
+                        .filter((n) => n.status === 'connected')
                         .map((n) => (
-                            <div key={`username-${n.id}`} className="animate-expand-in border-t px-5 py-4">
+                            <Fold key={`username-${n.id}`} id={`username-${n.id}`} open={usernameOpen === n.id} innerClassName="border-t px-5 py-4">
                                 <p className="mb-3 text-[12.5px] font-semibold text-muted-foreground">
                                     WhatsApp username · {phoneDisplay(n.display_phone_number) || n.phone_number_id}
                                 </p>
                                 <UsernameCard numberId={n.id} />
-                            </div>
+                            </Fold>
                         ))}
                     {/* Meta's 14-day rule: a new number must be registered on the Cloud API after Embedded Signup. */}
                     {numbers
