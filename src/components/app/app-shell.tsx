@@ -1,8 +1,8 @@
 'use client';
 
 import { PanelLeftCloseIcon, PanelLeftOpenIcon, PinIcon, PinOffIcon } from 'lucide-react';
-import { notFound, usePathname } from 'next/navigation';
-import { createContext, Suspense, useContext, useEffect, useState } from 'react';
+import { notFound, usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 
 import { Logo } from '@/components/brand/logo';
 import { ContactSheetProvider } from '@/components/contacts/contact-sheet';
@@ -18,30 +18,17 @@ import { ChannelDisconnectedBanner, ImpersonationBanner, PaymentFailedBanner, Tr
 import { MobileTabBar, TABS } from './mobile-tab-bar';
 import { OfflineBar } from './offline-bar';
 import { OutboxRunner } from './outbox-runner';
-import { withViewTransition } from './page-transition';
+import { MenuAside } from './menu-aside';
 import { PushBridge } from './push-bridge';
 import { ActivityPing, AvailabilitySwitch } from './availability';
 import { NotificationBell } from './notification-bell';
 import { numberScope, sectionOf, UNRELEASED_ROUTES } from './nav';
 import { NumberSwitcher } from './number-switcher';
 import { SectionNav } from './section-nav';
-import { Sidebar } from './sidebar';
 import { UserMenu } from './user-menu';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
 const ROOT_PATHS = new Set<string>(TABS.map((t) => t.href));
-
-const ShellContext = createContext<{ setChatOpen: (open: boolean) => void }>({ setChatOpen: () => {} });
-
-/** The inbox tells the shell a chat is open, so the main menu folds to icons (unless pinned). */
-export function useChatOpen(open: boolean) {
-    const { setChatOpen } = useContext(ShellContext);
-    useEffect(() => {
-        setChatOpen(open);
-
-        return () => setChatOpen(false);
-    }, [open, setChatOpen]);
-}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
     // The person's "Reduce motion" switch (More) applies from the first screen.
@@ -60,22 +47,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     // Phones: Contacts and Pipeline are full-width (the mobile title supplies its own padding).
     const phoneFlush = pathname === '/contacts' || pathname.startsWith('/contacts/') || pathname === '/pipeline';
     const flush = chatbotsPage || ownMenu !== null;
-    // Opening Chatbots & Flows folds the main menu to icons so the section's own menu (its submenu)
-    // stays open with room for the work; the toggle shows the full menu again for this visit only,
-    // and the person's own choice for every other page is left alone.
-    const [expandedIn, setExpandedIn] = useState<string | null>(null);
+    // Sections with their own menu (Chatbots & Flows, Contacts & CRM, Settings, an open chat) fold the
+    // main menu to icons so there is room for the work. The toggle shows the full menu again, and that
+    // choice holds for every section for the rest of the visit (moving between Conversations and
+    // Contacts does not flip it back); the person's own choice for every other page is left alone.
+    const [expanded, setExpanded] = useState(false);
     // Opening a chat folds the menu to icons too (3.3), unless the person pinned it open.
-    const [chatOpen, setChatOpen] = useState(false);
+    // Read from the address (?c= is the open chat), so the menu is right on the very first frame:
+    // coming back to a chat from Contacts never flashes the full menu.
+    const search = useSearchParams();
+    const chatOpen = fullBleed && search.has('c');
     const [pinned, setPinned] = useStored<boolean>('engage.inbox.menu-pinned', false);
     const chatFold = fullBleed && chatOpen && !pinned;
     // Phones: inside a chat the composer owns the bottom of the screen.
     const tabBarHidden = fullBleed && chatOpen;
     useKeyboardInset(tabBarHidden);
     const section = chatbotsPage ? 'chatbots' : ownMenu !== null ? ownMenu : chatFold ? 'inbox' : null;
-    if (section === null && expandedIn !== null) setExpandedIn(null); // leaving the section: next visit folds again
-    const rail = section !== null && expandedIn !== section;
+    const rail = section !== null && !expanded;
     const menuHidden = section !== null ? rail : collapsed;
-    const toggleMenu = () => (section !== null ? setExpandedIn(rail ? section : null) : setCollapsed(!collapsed));
+    const toggleMenu = () => (section !== null ? setExpanded(!expanded) : setCollapsed(!collapsed));
 
     // A module still in review is not reachable in production, not even by typing its address.
     if (!SHOW_UNRELEASED && UNRELEASED_ROUTES.some((r) => pathname === r || pathname.startsWith(`${r}/`))) notFound();
@@ -91,32 +81,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
 
     return (
-        <ShellContext.Provider value={{ setChatOpen }}>
+        <>
             <ContactSheetProvider>
                 <div className={cn('flex flex-col', fullBleed ? 'h-dvh overflow-hidden' : 'min-h-dvh')}>
                     <ImpersonationBanner />
                     <div className={cn('flex flex-1', fullBleed && 'min-h-0')}>
-                        {/* data-vt-menu / data-vt-content: named for the menu's fold animation (computers only). */}
-                        {rail ? (
-                            <aside data-vt-menu className="sticky top-0 hidden h-dvh shrink-0 lg:block">
-                                <Sidebar rail />
-                            </aside>
-                        ) : (
-                            !menuHidden && (
-                                <aside data-vt-menu className="sticky top-0 hidden h-dvh shrink-0 lg:block">
-                                    <Sidebar />
-                                </aside>
-                            )
-                        )}
+                        {/* One menu column that changes width smoothly: full menu, icon rail or hidden. */}
+                        <MenuAside mode={rail ? 'rail' : menuHidden ? 'hidden' : 'full'} />
 
-                        <div data-vt-content className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex min-w-0 flex-1 flex-col">
                             {/* On phones the top bar sits below the notch; the bottom tab bar (More) replaces the menu. */}
                             <header className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b bg-card/95 px-3 pt-[env(safe-area-inset-top)] backdrop-blur sm:px-6">
                                 <Button
                                     size="icon-sm"
                                     variant="ghost"
                                     className="hidden lg:inline-flex"
-                                    onClick={() => withViewTransition('menu', toggleMenu)}
+                                    onClick={toggleMenu}
                                     aria-label={menuHidden ? 'Show the full menu' : 'Hide the menu'}
                                     aria-pressed={menuHidden}
                                     title={menuHidden ? 'Show the full menu' : 'Hide the menu for more room'}
@@ -128,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                         size="icon-sm"
                                         variant="ghost"
                                         className="hidden lg:inline-flex"
-                                        onClick={() => withViewTransition('menu', () => setPinned(!pinned))}
+                                        onClick={() => setPinned(!pinned)}
                                         aria-pressed={pinned}
                                         aria-label={pinned ? 'Unpin the menu' : 'Pin the menu open'}
                                         title={
@@ -207,6 +187,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </div>
                 </div>
             </ContactSheetProvider>
-        </ShellContext.Provider>
+        </>
     );
 }

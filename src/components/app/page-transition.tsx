@@ -1,7 +1,6 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { flushSync } from 'react-dom';
 
 type Direction = 'forward' | 'back';
 type ViewTransitionDocument = Document & {
@@ -19,27 +18,6 @@ function calm(doc: ViewTransitionDocument) {
         document.documentElement.classList.contains('reduce-motion') ||
         typeof doc.startViewTransition !== 'function'
     );
-}
-
-/**
- * Runs a state change (e.g. the menu folding to icons) as a typed view transition: the browser
- * snapshots the screen, the change is applied synchronously, and CSS for that type animates between.
- * Without support (or a browser with view transitions but no types) the change is applied instantly.
- */
-export function withViewTransition(type: string, update: () => void) {
-    const doc = document as ViewTransitionDocument;
-    if (calm(doc)) return update();
-    try {
-        doc.startViewTransition?.({
-            types: [type],
-            update: () => {
-                flushSync(update);
-                return Promise.resolve();
-            },
-        });
-    } catch {
-        update();
-    }
 }
 
 /**
