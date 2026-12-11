@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { plainClick, useTransitionNav } from '@/components/app/page-transition';
 import { useSession } from '@/components/app/session';
 import { useDeals } from '@/components/contacts/contact-record';
 import { useTeamOwners } from '@/components/contacts/crm-fields';
@@ -42,6 +43,7 @@ export function FollowUpsScreen() {
     const { can } = useSession();
     const qc = useQueryClient();
     const router = useRouter();
+    const go = useTransitionNav();
     const now = useNow();
     const [who, setWho] = useState<'mine' | 'everyone'>('mine');
     const [done, setDone] = useState(false);
@@ -162,7 +164,15 @@ export function FollowUpsScreen() {
                                     </div>
                                     <div className="min-w-[180px] text-right text-[12.5px] text-ink-2">
                                         {s.contact && !s.contact.deleted ? (
-                                            <Link href={`/contacts/${s.contact.id}`} className="font-medium text-info hover:underline">
+                                            <Link
+                                                href={`/contacts/${s.contact.id}`}
+                                                onClick={(e) => {
+                                                    if (!plainClick(e)) return;
+                                                    e.preventDefault();
+                                                    go(`/contacts/${s.contact!.id}`, 'forward');
+                                                }}
+                                                className="font-medium text-info hover:underline"
+                                            >
                                                 {s.contact.name}
                                             </Link>
                                         ) : (

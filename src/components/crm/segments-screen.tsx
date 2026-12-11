@@ -132,7 +132,7 @@ export function SegmentsScreen() {
                 sub="Groups of contacts that keep themselves up to date. Use one to send a campaign or give your team a follow-up list."
             >
                 {edit && (
-                    <Btn primary onClick={() => router.push('/segments/new')}>
+                    <Btn primary onClick={() => go('/segments/new', 'forward')}>
                         + New segment
                     </Btn>
                 )}
@@ -217,8 +217,9 @@ export function SegmentsScreen() {
                             <Btn
                                 small
                                 onClick={() =>
-                                    router.push(
+                                    go(
                                         `/segments/new?name=${encodeURIComponent(s.name)}&rules=${encodeURIComponent(JSON.stringify(s.rules))}&fu=${encodeURIComponent(s.fu)}`,
+                                        'forward',
                                     )
                                 }
                             >
@@ -248,7 +249,7 @@ function SegmentMenu({ segment: g, onFollowUps }: { segment: Segment; onFollowUp
             const copy = await saveSegment(null, { name, match: g.match, rules: g.rules });
             void qc.invalidateQueries({ queryKey: ['segments'] });
             toast('Copy created. Rename it and change what you need.');
-            router.push(`/segments/${copy.id}?edit=1`);
+            go(`/segments/${copy.id}?edit=1`, 'forward');
         } catch (e) {
             toast.error(errorMessage(e));
         }
@@ -287,7 +288,7 @@ function SegmentMenu({ segment: g, onFollowUps }: { segment: Segment; onFollowUp
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => go(`/segments/${g.id}`, 'forward')}>Open</DropdownMenuItem>
-                {edit && <DropdownMenuItem onSelect={() => router.push(`/segments/${g.id}?edit=1`)}>Edit conditions</DropdownMenuItem>}
+                {edit && <DropdownMenuItem onSelect={() => go(`/segments/${g.id}?edit=1`, 'forward')}>Edit conditions</DropdownMenuItem>}
                 {can(P.CampaignsCreate) && <DropdownMenuItem onSelect={() => router.push(`/campaigns?segment=${g.id}`)}>Send campaign</DropdownMenuItem>}
                 {edit && <DropdownMenuItem onSelect={onFollowUps}>Follow-up list</DropdownMenuItem>}
                 {edit && (
@@ -309,6 +310,7 @@ function SegmentMenu({ segment: g, onFollowUps }: { segment: Segment; onFollowUp
 export function SegmentScreen({ id, editing }: { id: string; editing: boolean }) {
     const { can } = useSession();
     const router = useRouter();
+    const go = useTransitionNav();
     const now = useNow();
     const defs = useConditionDefs();
     const segments = useSegments();
@@ -333,7 +335,7 @@ export function SegmentScreen({ id, editing }: { id: string; editing: boolean })
                 title={g.name}
                 sub={`Updates by itself as contacts change${g.created_by ? ` · created by ${g.created_by}` : ''}${g.created_at ? ` ${ago(g.created_at, now)}` : ''}${g.updated_at ? ` · last edited${g.edited_by ? ` by ${g.edited_by}` : ''} ${ago(g.updated_at, now)}` : ''}`}
             >
-                {can(P.ContactsUpdate) && <Btn onClick={() => router.push(`/segments/${g.id}?edit=1`)}>Edit</Btn>}
+                {can(P.ContactsUpdate) && <Btn onClick={() => go(`/segments/${g.id}?edit=1`, 'forward')}>Edit</Btn>}
                 {can(P.ContactsUpdate) && <Btn onClick={() => setFu(true)}>Follow-up list</Btn>}
                 {can(P.CampaignsCreate) && (
                     <Btn primary onClick={() => router.push(`/campaigns?segment=${g.id}`)}>
@@ -437,6 +439,7 @@ function BackLink() {
 /** New segment or Edit: name, match all/any, condition rows, live preview of who matches. */
 export function SegmentBuilder({ segment, initial }: { segment?: Segment; initial?: { name?: string; rules?: SegmentRule[] } }) {
     const router = useRouter();
+    const go = useTransitionNav();
     const qc = useQueryClient();
     const now = useNow();
     const defs = useConditionDefs();
@@ -461,7 +464,7 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
     const joining = segment && saved.data ? after.filter((c) => !before.some((b) => b.id === c.id)) : [];
     const leaving = segment && saved.data && preview.data ? before.filter((c) => !after.some((a) => a.id === c.id)) : [];
     const matched = counts.data?.matched ?? 0;
-    const cancel = () => router.push(segment ? `/segments/${segment.id}` : '/segments');
+    const cancel = () => go(segment ? `/segments/${segment.id}` : '/segments', 'back');
 
     const save = async () => {
         const n = name.trim();
@@ -477,7 +480,7 @@ export function SegmentBuilder({ segment, initial }: { segment?: Segment; initia
             const saved = await saveSegment(segment?.id ?? null, { name: n, match, rules });
             void qc.invalidateQueries({ queryKey: ['segments'] });
             toast(segment ? `“${n}” saved.` : `Segment “${n}” created with ${saved.counts?.matched ?? matched} contacts.`);
-            router.push(`/segments/${saved.id}`);
+            go(`/segments/${saved.id}`, segment ? 'back' : 'forward');
         } catch (e) {
             toast.error(errorMessage(e));
         } finally {
