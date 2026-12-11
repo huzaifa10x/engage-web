@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CopyIcon, GlobeIcon, MegaphoneIcon } from 'lucide-react';
+import { GlobeIcon, MegaphoneIcon } from 'lucide-react';
 import { useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -11,6 +11,7 @@ import { useSession } from '@/components/app/session';
 import { StageBadge } from '@/components/contacts/stage-badge';
 import { WebsitesTab } from '@/components/growth/websites-tab';
 import { Badge } from '@/components/ui/badge';
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -111,12 +112,14 @@ export default function TrackingSetupPage() {
 }
 
 function MetaAdsTab({ editable }: { editable: boolean }) {
+    const { copied, mark } = useCopied();
     const ads = useMetaAds();
 
     const copy = async () => {
         try {
             await navigator.clipboard.writeText(UTM);
             toast.success('Copied');
+            mark();
         } catch {
             toast.error('Copy failed. Select the text and copy it.');
         }
@@ -235,7 +238,7 @@ function MetaAdsTab({ editable }: { editable: boolean }) {
                 <div className="flex max-w-3xl items-start gap-2">
                     <code className="flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-[12px] break-all">{UTM}</code>
                     <Button variant="outline" size="sm" onClick={copy} aria-label="Copy URL parameters">
-                        <CopyIcon />
+                        <CopyGlyph copied={!!copied} />
                     </Button>
                 </div>
                 <p className="max-w-3xl text-[12.5px] text-muted-foreground">

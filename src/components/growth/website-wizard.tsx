@@ -1,10 +1,11 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2Icon, CircleIcon, CopyIcon, ExternalLinkIcon, Loader2Icon } from 'lucide-react';
+import { CheckCircle2Icon, CircleIcon, ExternalLinkIcon, Loader2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -68,17 +69,20 @@ export async function copyText(text: string) {
     try {
         await navigator.clipboard.writeText(text);
         toast.success('Copied');
+        return true;
     } catch {
         toast.error('Copy failed. Select the text and copy it.');
+        return false;
     }
 }
 
 function Code({ text, label }: { text: string; label: string }) {
+    const { copied, mark } = useCopied();
     return (
         <div className="flex items-start gap-2">
             <pre className="flex-1 overflow-x-auto rounded-md border bg-muted px-3 py-2 font-mono text-[12px] break-all whitespace-pre-wrap">{text}</pre>
-            <Button variant="outline" size="sm" onClick={() => copyText(text)} aria-label={`Copy ${label}`}>
-                <CopyIcon />
+            <Button variant="outline" size="sm" onClick={() => void copyText(text).then((ok) => ok && mark())} aria-label={`Copy ${label}`}>
+                <CopyGlyph copied={!!copied} />
             </Button>
         </div>
     );

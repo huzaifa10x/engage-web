@@ -1,12 +1,13 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangleIcon, CheckCircle2Icon, CopyIcon, DownloadIcon, KeyRoundIcon, Loader2Icon } from 'lucide-react';
+import { AlertTriangleIcon, CheckCircle2Icon, DownloadIcon, KeyRoundIcon, Loader2Icon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Field } from '@/components/app/field';
 import { Badge } from '@/components/ui/badge';
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -30,8 +31,10 @@ async function copy(text: string) {
     try {
         await navigator.clipboard.writeText(text);
         toast.success('Copied');
+        return true;
     } catch {
         toast.error('Copy failed. Select the key and copy it.');
+        return false;
     }
 }
 
@@ -52,6 +55,7 @@ export function PluginConnectDialog({
     onClose: () => void;
     onConnected: (id: string) => void;
 }) {
+    const { copied, mark } = useCopied();
     const qc = useQueryClient();
     const [key, setKey] = useState<{ key: string; id: string; days: number } | null>(null);
     const [busy, setBusy] = useState(false);
@@ -123,8 +127,8 @@ export function PluginConnectDialog({
                                     <pre className="flex-1 overflow-x-auto rounded-md border bg-muted px-3 py-2 font-mono text-[11.5px] break-all whitespace-pre-wrap">
                                         {key.key}
                                     </pre>
-                                    <Button variant="outline" size="sm" onClick={() => copy(key.key)} aria-label="Copy key">
-                                        <CopyIcon />
+                                    <Button variant="outline" size="sm" onClick={() => void copy(key.key).then((ok) => ok && mark())} aria-label="Copy key">
+                                        <CopyGlyph copied={!!copied} />
                                     </Button>
                                 </div>
                                 <p className="text-[12.5px] text-muted-foreground">

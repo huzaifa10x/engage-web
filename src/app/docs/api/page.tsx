@@ -1,10 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CheckIcon, CopyIcon, DownloadIcon, KeyRoundIcon, MenuIcon, XIcon } from 'lucide-react';
+import { DownloadIcon, KeyRoundIcon, MenuIcon, XIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Logo } from '@/components/brand/logo';
 import { cn } from '@/lib/utils';
 
@@ -166,7 +167,7 @@ function Copy({ value }: { value: string }) {
             }}
             className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-1 text-[11.5px] font-medium text-white/80 hover:bg-white/20"
         >
-            {done ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />} {done ? 'Copied' : 'Copy'}
+            <CopyGlyph copied={done} className="size-3.5" /> {done ? 'Copied' : 'Copy'}
         </button>
     );
 }

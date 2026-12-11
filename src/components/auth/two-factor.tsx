@@ -1,13 +1,14 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { CopyIcon, DownloadIcon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
+import { DownloadIcon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Field, FormError } from '@/components/app/field';
 import { Badge } from '@/components/ui/badge';
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ import type { Me, TwoFactorStatus } from '@/lib/types';
 const firstError = (e: unknown) => (e instanceof ApiError ? (Object.values(e.fields)[0]?.[0] ?? e.message) : errorMessage(e));
 
 function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+    const { copied, mark } = useCopied();
     const text = codes.join('\n');
 
     return (
@@ -39,12 +41,13 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
                         try {
                             await navigator.clipboard.writeText(text);
                             toast.success('Copied');
+                            mark();
                         } catch {
                             toast.error('Copy failed. Select the codes and copy them.');
                         }
                     }}
                 >
-                    <CopyIcon /> Copy
+                    <CopyGlyph copied={!!copied} /> {copied ? 'Copied' : 'Copy'}
                 </Button>
                 <Button asChild variant="outline" size="sm">
                     <a

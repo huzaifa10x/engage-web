@@ -3,6 +3,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { FormShake } from '@/components/app/form-shake';
 import { ConfirmHost } from '@/components/ui/confirm';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -55,6 +56,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 {children}
                 <Toaster />
                 <ConfirmHost />
+                <FormShake />
             </TooltipProvider>
         </QueryClientProvider>
     );

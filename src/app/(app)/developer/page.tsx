@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { BookOpenIcon, CheckIcon, CopyIcon, DownloadIcon, KeyRoundIcon, PlusIcon, RefreshCwIcon, SendIcon, Trash2Icon, WebhookIcon } from 'lucide-react';
+import { BookOpenIcon, DownloadIcon, KeyRoundIcon, PlusIcon, RefreshCwIcon, SendIcon, Trash2Icon, WebhookIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -10,6 +10,7 @@ import { EmptyState, Forbidden, PageHeader } from '@/components/app/page-header'
 import { useSession } from '@/components/app/session';
 import { Badge, type Tone } from '@/components/ui/badge';
 import { DeliveryAttempts } from '@/components/developer/delivery-attempts';
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -55,7 +56,7 @@ function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }
                 setTimeout(() => setDone(false), 1500);
             }}
         >
-            {done ? <CheckIcon /> : <CopyIcon />} {done ? 'Copied' : label}
+            <CopyGlyph copied={done} /> {done ? 'Copied' : label}
         </Button>
     );
 }

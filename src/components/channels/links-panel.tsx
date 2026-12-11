@@ -1,12 +1,13 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArchiveIcon, CopyIcon, DownloadIcon, PlusIcon, QrCodeIcon } from 'lucide-react';
+import { ArchiveIcon, DownloadIcon, PlusIcon, QrCodeIcon } from 'lucide-react';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Field, FormError } from '@/components/app/field';
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -46,8 +47,10 @@ const copy = async (text: string, what: string) => {
     try {
         await navigator.clipboard.writeText(text);
         toast.success(`${what} copied`);
+        return true;
     } catch {
         toast.error('Could not copy. Select the text and copy it yourself.');
+        return false;
     }
 };
 
@@ -96,6 +99,7 @@ function LinkQr({ link }: { link: WaLink }) {
 
 /** The floating WhatsApp button for the client's website: settings, a preview and the snippet to paste. */
 function WebsiteButton({ numberId, link, canManage }: { numberId: string; link: WaLink | null; canManage: boolean }) {
+    const { copied, mark } = useCopied();
     const qc = useQueryClient();
     const [label, setLabel] = useState(link?.button?.label ?? 'Chat with us');
     const [position, setPosition] = useState<'bottom_right' | 'bottom_left'>(link?.button?.position ?? 'bottom_right');
@@ -158,8 +162,8 @@ function WebsiteButton({ numberId, link, canManage }: { numberId: string; link: 
                 <div className="grid gap-2">
                     <div className="flex items-center justify-between gap-2">
                         <p className="text-[12.5px] font-medium">Paste this before &lt;/body&gt; on every page of your website:</p>
-                        <Button size="sm" variant="outline" onClick={() => copy(link.snippet!, 'Snippet')}>
-                            <CopyIcon /> Copy snippet
+                        <Button size="sm" variant="outline" onClick={() => void copy(link.snippet!, 'Snippet').then((ok) => ok && mark())}>
+                            <CopyGlyph copied={!!copied} /> {copied ? 'Copied' : 'Copy snippet'}
                         </Button>
                     </div>
                     <pre className="max-h-32 overflow-auto rounded-md bg-muted px-3 py-2 text-[11.5px] break-all whitespace-pre-wrap" aria-label="Snippet">
@@ -177,6 +181,7 @@ function WebsiteButton({ numberId, link, canManage }: { numberId: string; link: 
 
 /** Channels › one number's wa.me links and QR codes with a source, and its website button. */
 export function LinksPanel({ numberId, canManage }: { numberId: string; canManage: boolean }) {
+    const { copied, mark } = useCopied();
     const qc = useQueryClient();
     const q = useQuery({
         queryKey: ['wa-links', numberId],
@@ -243,8 +248,8 @@ export function LinksPanel({ numberId, canManage }: { numberId: string; canManag
                                 </div>
                                 <div className="flex flex-wrap gap-1.5">
                                     {l.url && (
-                                        <Button size="sm" variant="outline" onClick={() => copy(l.url!, 'Link')}>
-                                            <CopyIcon /> Copy link
+                                        <Button size="sm" variant="outline" onClick={() => void copy(l.url!, 'Link').then((ok) => ok && mark(l.id))}>
+                                            <CopyGlyph copied={copied === l.id} /> {copied === l.id ? 'Copied' : 'Copy link'}
                                         </Button>
                                     )}
                                     <Button size="sm" variant="outline" aria-expanded={qrFor === l.id} onClick={() => setQrFor(qrFor === l.id ? null : l.id)}>

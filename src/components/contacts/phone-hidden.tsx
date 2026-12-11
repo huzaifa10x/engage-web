@@ -1,9 +1,10 @@
 'use client';
 
-import { ChevronRightIcon, CopyIcon, InfoIcon } from 'lucide-react';
+import { ChevronRightIcon, InfoIcon } from 'lucide-react';
 import type * as React from 'react';
 import { toast } from 'sonner';
 
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { fmtPhone } from '@/lib/inbox';
 import { cn } from '@/lib/utils';
@@ -58,8 +59,13 @@ export const PHONE_SOURCE_LABEL: Record<string, string> = {
 
 /** The contact's WhatsApp user IDs (BSUID): collapsed, for support only. Contact and chat pages. */
 export function TechnicalIds({ ids }: { ids: { bsuid: string | null; parent_bsuid: string | null; previous_bsuids: string[] } | undefined }) {
+    const { copied, mark } = useCopied();
     if (!ids?.bsuid && !ids?.previous_bsuids?.length) return null;
-    const copy = (v: string) => void navigator.clipboard.writeText(v).then(() => toast.success('Copied'));
+    const copy = (v: string) =>
+        void navigator.clipboard.writeText(v).then(() => {
+            toast.success('Copied');
+            mark();
+        });
 
     return (
         <details className="group mt-2 text-[12.5px]">
@@ -80,7 +86,7 @@ export function TechnicalIds({ ids }: { ids: { bsuid: string | null; parent_bsui
                             onClick={() => copy(ids.bsuid!)}
                             aria-label="Copy WhatsApp user ID"
                         >
-                            <CopyIcon className="size-3.5" />
+                            <CopyGlyph copied={!!copied} className="size-3.5" />
                         </button>
                     </div>
                 )}

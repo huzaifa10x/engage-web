@@ -404,6 +404,17 @@
 .fold[data-open] .fold-pop {
     scale: none;
 }
+/* Checkbox: the tick draws itself in (120 ms) when the box is checked. */
+@keyframes tick-draw {
+    from {
+        /* From the short stroke, like a hand-drawn tick. */
+        stroke-dashoffset: -24;
+    }
+}
+[data-slot='checkbox-indicator'] svg path {
+    stroke-dasharray: 24;
+    animation: tick-draw var(--dur-fast) var(--ease-out) both;
+}
 /* An icon swapped in for a moment (the send button's tick): pops from half size. */
 @keyframes icon-pop {
     from {

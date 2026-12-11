@@ -3,7 +3,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
     CheckIcon,
-    CopyIcon,
     ExternalLinkIcon,
     FileUpIcon,
     LanguagesIcon,
@@ -20,6 +19,7 @@ import { toast } from 'sonner';
 
 import { TagInput } from '@/components/contacts/tag-input';
 import { Badge } from '@/components/ui/badge';
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -1295,6 +1295,7 @@ function Editor({ ctx, onWebhook }: { ctx: Ctx; onWebhook: (enabled: boolean) =>
 }
 
 function StartEditor({ ctx, onWebhook }: { ctx: Ctx; onWebhook: (enabled: boolean) => void }) {
+    const { copied, mark } = useCopied();
     const { node, set, options, webhookUrl, phone } = ctx;
     const c = node.config;
     const waLink = phone && c.qr_code ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(c.qr_code)}` : null;
@@ -1373,10 +1374,13 @@ function StartEditor({ ctx, onWebhook }: { ctx: Ctx; onWebhook: (enabled: boolea
                             size="icon-sm"
                             aria-label="Copy the link"
                             onClick={() =>
-                                void navigator.clipboard.writeText(waLink).then(() => toast.success('Link copied — turn it into a QR code anywhere'))
+                                void navigator.clipboard.writeText(waLink).then(() => {
+                                    toast.success('Link copied — turn it into a QR code anywhere');
+                                    mark('link');
+                                })
                             }
                         >
-                            <CopyIcon />
+                            <CopyGlyph copied={copied === 'link'} />
                         </Button>
                     </div>
                 )}
@@ -1425,9 +1429,14 @@ function StartEditor({ ctx, onWebhook }: { ctx: Ctx; onWebhook: (enabled: boolea
                                     variant="ghost"
                                     size="icon-sm"
                                     aria-label="Copy the webhook URL"
-                                    onClick={() => void navigator.clipboard.writeText(webhookUrl).then(() => toast.success('Webhook URL copied'))}
+                                    onClick={() =>
+                                        void navigator.clipboard.writeText(webhookUrl).then(() => {
+                                            toast.success('Webhook URL copied');
+                                            mark('webhook');
+                                        })
+                                    }
                                 >
-                                    <CopyIcon />
+                                    <CopyGlyph copied={copied === 'webhook'} />
                                 </Button>
                             </div>
                             <p className="text-muted-foreground">
@@ -2402,6 +2411,7 @@ const SHEET_SCRIPT = `function doPost(e) {
 }`;
 
 function SheetsEditor({ ctx }: { ctx: Ctx }) {
+    const { copied, mark } = useCopied();
     const { node, set, vars } = ctx;
     const c = node.config;
     const columns = (c.columns ?? []) as { name: string; value: string }[];
@@ -2422,9 +2432,14 @@ function SheetsEditor({ ctx }: { ctx: Ctx }) {
                     variant="ghost"
                     size="sm"
                     className="h-6 px-1.5 text-[11.5px]"
-                    onClick={() => void navigator.clipboard.writeText(SHEET_SCRIPT).then(() => toast.success('Script copied'))}
+                    onClick={() =>
+                        void navigator.clipboard.writeText(SHEET_SCRIPT).then(() => {
+                            toast.success('Script copied');
+                            mark();
+                        })
+                    }
                 >
-                    <CopyIcon /> Copy the script
+                    <CopyGlyph copied={!!copied} /> {copied ? 'Copied' : 'Copy the script'}
                 </Button>
                 <ol start={3} className="mt-1 list-decimal space-y-1 pl-4 text-ink-2">
                     <li>Deploy → New deployment → Web app; execute as you, access: Anyone.</li>

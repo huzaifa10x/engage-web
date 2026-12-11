@@ -1,11 +1,12 @@
 'use client';
 
-import { CopyIcon, GlobeIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { GlobeIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { EmptyState } from '@/components/app/page-header';
 import { copyText, WebsiteWizard } from '@/components/growth/website-wizard';
 import { Badge, type Tone } from '@/components/ui/badge';
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -129,6 +130,7 @@ function SiteCard({ site, editable, onOpen, onMessage }: { site: GrowthSite; edi
  * and the plain-language problem list.
  */
 export function WebsitesTab({ editable }: { editable: boolean }) {
+    const { copied, mark } = useCopied();
     const sites = useSites();
     const [wizard, setWizard] = useState<{ site?: GrowthSite; step?: number } | null>(null);
     const list = sites.data ?? [];
@@ -190,8 +192,13 @@ export function WebsitesTab({ editable }: { editable: boolean }) {
                 </ol>
                 <div className="flex max-w-3xl items-start gap-2">
                     <code className="flex-1 rounded-md border bg-muted px-3 py-2 font-mono text-[12px] break-all">{GOOGLE_SUFFIX}</code>
-                    <Button variant="outline" size="sm" onClick={() => copyText(GOOGLE_SUFFIX)} aria-label="Copy Final URL suffix">
-                        <CopyIcon />
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void copyText(GOOGLE_SUFFIX).then((ok) => ok && mark())}
+                        aria-label="Copy Final URL suffix"
+                    >
+                        <CopyGlyph copied={!!copied} />
                     </Button>
                 </div>
                 <p className="max-w-3xl text-[12.5px] text-muted-foreground">

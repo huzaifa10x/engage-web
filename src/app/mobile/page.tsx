@@ -1,11 +1,11 @@
 'use client';
 
-import { CopyIcon } from 'lucide-react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 
+import { CopyGlyph, useCopied } from '@/components/ui/copy-glyph';
 import { Logo } from '@/components/brand/logo';
 import { canPrompt, isInstalled, onInstallChange, platform, promptInstall } from '@/lib/install';
 import { cn } from '@/lib/utils';
@@ -51,6 +51,7 @@ const AFTER: Step[] = [
  * no sign-in needed.
  */
 export default function MobileInstallPage() {
+    const { copied, mark } = useCopied();
     const where = useSyncExternalStore(
         () => () => {},
         () => platform(),
@@ -82,6 +83,7 @@ export default function MobileInstallPage() {
         try {
             await navigator.clipboard.writeText(url);
             toast.success('Link copied · paste it in Safari or Chrome');
+            mark();
         } catch {
             toast.message(url);
         }
@@ -199,7 +201,7 @@ export default function MobileInstallPage() {
                             onClick={() => void copy()}
                             className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-[15px] font-bold text-primary-foreground"
                         >
-                            <CopyIcon className="size-4" aria-hidden /> Copy the app link
+                            <CopyGlyph copied={!!copied} className="size-4 text-current" /> {copied ? 'Link copied' : 'Copy the app link'}
                         </button>
                     )}
                     <ol className="mt-4 grid gap-3.5">
