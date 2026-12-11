@@ -389,6 +389,31 @@
         opacity var(--dur-fast) var(--ease-in),
         visibility 0s linear var(--dur-base);
 }
+/* Inside a fold: the content rises 6 px into place (reply-to line) or grows from .96 (a chip). */
+.fold .fold-rise {
+    translate: 0 6px;
+    transition: translate var(--dur-base) var(--ease-out);
+}
+.fold .fold-pop {
+    scale: 0.96;
+    transition: scale var(--dur-base) var(--ease-out);
+}
+.fold[data-open] .fold-rise {
+    translate: none;
+}
+.fold[data-open] .fold-pop {
+    scale: none;
+}
+/* An icon swapped in for a moment (the send button's tick): pops from half size. */
+@keyframes icon-pop {
+    from {
+        scale: 0.5;
+        opacity: 0;
+    }
+}
+.animate-icon-pop {
+    animation: icon-pop var(--dur-base) var(--ease-out) both;
+}
 .reduce-motion .fold > * {
     transition-delay: 0s !important;
 }

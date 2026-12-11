@@ -2,6 +2,7 @@
 
 import {
     AtSignIcon,
+    CheckIcon,
     ClockIcon,
     FileTextIcon,
     Loader2Icon,
@@ -21,6 +22,7 @@ import { toast } from 'sonner';
 import { phoneHidden } from '@/components/contacts/phone-hidden';
 import { AskForPhone } from '@/components/inbox/ask-for-phone';
 import { Button } from '@/components/ui/button';
+import { Fold } from '@/components/ui/fold';
 import { Input } from '@/components/ui/input';
 import { errorMessage, upload } from '@/lib/api';
 import { fileSize } from '@/lib/format';
@@ -29,6 +31,7 @@ import { type Assignee, type SendPayload, useCannedResponses, useTemplates } fro
 import type { Contact, Conversation, Message, MessageTemplate, UploadedMedia } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
+import { useLast } from '@/hooks/use-last';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { newId } from '@/lib/id';
 import { setBusy } from '@/lib/busy';
@@ -152,6 +155,15 @@ export function Composer({
     const [uploading, setUploading] = useState(false);
     const [sending, setSending] = useState(false);
     const [recording, setRecording] = useState<number | null>(null);
+    // Just sent: the send button shows a tick for a moment (the key restarts its pop), then resets.
+    const [sent, setSent] = useState(0);
+    const sentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const flashSent = () => {
+        clearTimeout(sentTimer.current);
+        setSent((n) => n + 1);
+        sentTimer.current = setTimeout(() => setSent(0), 1100);
+    };
+    useEffect(() => () => clearTimeout(sentTimer.current), []);
     // A new app version waits while a reply is typed, a voice note recorded or a message sent.
     const busyNow = reply.trim() !== '' || note.trim() !== '' || recording !== null || sending;
     useEffect(() => {
@@ -159,6 +171,8 @@ export function Composer({
 
         return () => setBusy(`composer:${c.id}`, false);
     }, [busyNow, c.id]);
+    const shownReplyTo = useLast(replyTo);
+    const shownAttachment = useLast(attachment);
     const [pop, setPop] = useState<{ kind: 'qr' | 'mention'; q: string; hl: number } | null>(null);
     const input = useRef<HTMLTextAreaElement>(null);
     const fileRef = useRef<HTMLInputElement>(null);
@@ -339,6 +353,7 @@ export function Composer({
                 );
                 setNote('');
                 setMentions([]);
+                flashSent();
             } catch (e) {
                 toast.error(errorMessage(e));
             } finally {
@@ -366,6 +381,7 @@ export function Composer({
                 onClearReply();
                 onTyping(false);
                 buzz(HAPTIC.send);
+                flashSent();
                 void flushOutbox();
             };
             if (offline) {
@@ -399,6 +415,7 @@ export function Composer({
                 setVoice(false);
                 onClearReply();
                 onTyping(false);
+                flashSent();
             } catch (e) {
                 toast.error(errorMessage(e));
             } finally {
@@ -567,35 +584,43 @@ export function Composer({
                                   ))}
                         </div>
                     )}
-                    {replyTo && mode === 'reply' && (
-                        <div className="flex items-center gap-2 border-b px-3 py-1.5 text-[12px]">
-                            <span className="min-w-0 flex-1 truncate border-l-2 border-brand-500 pl-2">
-                                Replying to: {replyTo.body ?? `${replyTo.type} message`}
-                            </span>
-                            <button type="button" onClick={onClearReply} aria-label="Cancel reply" className="text-muted-foreground hover:text-foreground">
-                                <XIcon className="size-4" />
-                            </button>
-                        </div>
-                    )}
-                    {attachment && mode === 'reply' && (
-                        <div className="flex items-center gap-2 border-b px-3 py-1.5 text-[12px]">
-                            <PaperclipIcon className="size-[15px] text-muted-foreground" />
-                            <span className="min-w-0 flex-1 truncate">
-                                {voice ? 'Voice message' : attachment.filename} · {fileSize(attachment.file_size)}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setAttachment(null);
-                                    setVoice(false);
-                                }}
-                                aria-label="Remove attachment"
-                                className="text-muted-foreground"
-                            >
-                                <XIcon className="size-4" />
-                            </button>
-                        </div>
-                    )}
+                    {/* The reply-to line rises in and folds away; the attachment chip scales in, and the space
+                        closes smoothly when it is removed or sent (both stay drawn while they fold shut). */}
+                    <Fold open={!!replyTo && mode === 'reply'}>
+                        {shownReplyTo && (
+                            <div className="fold-rise flex items-center gap-2 border-b px-3 py-1.5 text-[12px]">
+                                <span className="min-w-0 flex-1 truncate border-l-2 border-brand-500 pl-2">
+                                    Replying to: {shownReplyTo.body ?? `${shownReplyTo.type} message`}
+                                </span>
+                                <button type="button" onClick={onClearReply} aria-label="Cancel reply" className="text-muted-foreground hover:text-foreground">
+                                    <XIcon className="size-4" />
+                                </button>
+                            </div>
+                        )}
+                    </Fold>
+                    <Fold open={!!attachment && mode === 'reply'}>
+                        {shownAttachment && (
+                            <div className="flex items-center gap-2 border-b px-3 py-1.5 text-[12px]">
+                                <span className="fold-pop flex min-w-0 flex-1 items-center gap-2 rounded-md bg-muted/60 px-2 py-1">
+                                    <PaperclipIcon className="size-[15px] shrink-0 text-muted-foreground" />
+                                    <span className="min-w-0 flex-1 truncate">
+                                        {voice ? 'Voice message' : shownAttachment.filename} · {fileSize(shownAttachment.file_size)}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setAttachment(null);
+                                            setVoice(false);
+                                        }}
+                                        aria-label="Remove attachment"
+                                        className="text-muted-foreground hover:text-foreground"
+                                    >
+                                        <XIcon className="size-4" />
+                                    </button>
+                                </span>
+                            </div>
+                        )}
+                    </Fold>
                     <div className="max-md:flex max-md:items-end">
                         {/* Phones: attach on the left of the box, one round send / mic button on the right (prototype). */}
                         {mode === 'reply' && (
@@ -703,6 +728,8 @@ export function Composer({
                                 >
                                     {sending ? (
                                         <Loader2Icon className="size-5 animate-spin" />
+                                    ) : sent ? (
+                                        <CheckIcon key={`sent-${sent}`} className="animate-icon-pop size-5" aria-hidden />
                                     ) : mic ? (
                                         <MicIcon className="size-5" />
                                     ) : mode === 'note' ? (
@@ -820,8 +847,16 @@ export function Composer({
                             disabled={locked || sending || uploading}
                             variant={mode === 'note' ? 'outline' : 'default'}
                         >
-                            {sending ? <Loader2Icon className="animate-spin" /> : mode === 'note' ? <PencilIcon /> : <SendIcon />}
-                            {mode === 'note' ? 'Save note' : 'Send'}
+                            {sending ? (
+                                <Loader2Icon className="animate-spin" />
+                            ) : sent ? (
+                                <CheckIcon key={`sent-${sent}`} className="animate-icon-pop" aria-hidden />
+                            ) : mode === 'note' ? (
+                                <PencilIcon />
+                            ) : (
+                                <SendIcon />
+                            )}
+                            {sent ? (mode === 'note' ? 'Saved' : 'Sent') : mode === 'note' ? 'Save note' : 'Send'}
                         </Button>
                     </div>
                 </div>
