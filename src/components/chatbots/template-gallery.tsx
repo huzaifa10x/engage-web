@@ -1,12 +1,15 @@
 'use client';
 
-import { ArrowLeftIcon, Loader2Icon, PlusIcon, WorkflowIcon, XIcon } from 'lucide-react';
+import { Loader2Icon, PlusIcon, WorkflowIcon, XIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+
+import '@/components/chatbots/flow-templates.css';
 
 import { FormError } from '@/components/app/field';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FT_DIALOG, FtIcon } from '@/components/chatbots/ft-icons';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -49,6 +52,8 @@ export function TemplateGallery({
     const [error, setError] = useState<string | null>(null);
     const [wasOpen, setWasOpen] = useState(false);
     const [page, setPage] = useState(0);
+    const gridRef = useRef<HTMLDivElement>(null);
+    const headingRef = useRef<HTMLHeadingElement>(null);
     if (open !== wasOpen) {
         setWasOpen(open);
         if (open) {
@@ -153,95 +158,109 @@ export function TemplateGallery({
         }
         setError(null);
         if (last) void create();
-        else setPage(at + 1);
+        else go(at + 1);
     };
-    const sample = (v: unknown) => (Array.isArray(v) ? v.filter(Boolean).slice(0, 3).join(' · ') : String(v ?? ''));
+    const sample = (v: unknown): string => {
+        if (Array.isArray(v))
+            return v
+                .map((x) => (x && typeof x === 'object' ? String((x as { name?: string }).name ?? '') : String(x ?? '')))
+                .filter((x) => x.trim())
+                .join(' · ');
+        if (v && typeof v === 'object') return 'name' in v ? String((v as { name: string }).name) : Object.keys(v).join(' · ');
 
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="cbx flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
-                <DialogHeader className="px-5 py-4" style={{ borderBottom: '1px solid var(--cb-line-2)' }}>
-                    <DialogTitle className="flex items-center gap-2 text-[17px]">
-                        {picked && !initial && (
-                            <Button variant="ghost" size="icon-sm" onClick={() => setPicked(null)} aria-label="Back to the templates">
-                                <ArrowLeftIcon />
-                            </Button>
-                        )}
-                        {picked ? `Set up · ${picked.name}` : 'Start with a ready-made flow'}
-                    </DialogTitle>
-                    <DialogDescription className={picked ? 'sr-only' : undefined}>
-                        {picked ? 'Answer a few questions; the flow is built from your answers.' : 'Pick the closest one to your business.'}
-                    </DialogDescription>
-                </DialogHeader>
+        return String(v ?? '').trim();
+    };
+    const go = (n: number) => {
+        setError(null);
+        setPage(n);
+        // The new question starts at the top, and screen readers hear its title (approved design).
+        requestAnimationFrame(() => {
+            if (gridRef.current) gridRef.current.scrollTop = 0;
+            headingRef.current?.focus({ preventScroll: true });
+        });
+    };
 
-                {!picked ? (
-                    <div className="min-h-0 flex-1 overflow-y-auto p-5">
-                        {templates.isLoading && <Skeleton className="h-72 w-full" />}
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            {(templates.data?.data ?? []).map((t) => (
-                                <button
-                                    key={t.key}
-                                    type="button"
-                                    onClick={() => choose(t)}
-                                    className="cb-card cb-col"
-                                    style={{ padding: 16, textAlign: 'left', cursor: 'pointer', gap: 6 }}
-                                >
-                                    <span className="cb-row">
-                                        <span className="cb-chip">{t.industry}</span>
-                                        {t.recommended && <span className="cb-chip ok">Start here</span>}
-                                        <span className="cb-spacer cb-small cb-muted">{t.steps.length} steps</span>
-                                    </span>
-                                    <b>{t.name}</b>
-                                    <span className="cb-small" style={{ color: 'var(--cb-ink-2)' }}>
-                                        {t.description}
+    if (picked) {
+        const shownName = name || picked.name;
+        const initials = shownName
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join('')
+            .toUpperCase();
+
+        return (
+            <Dialog open={open} onOpenChange={onOpenChange}>
+                <DialogContent className={`${FT_DIALOG} ft-wizard flex flex-col sm:max-w-[min(1090px,calc(100%-28px))]`} showCloseButton={false}>
+                    <div className="ft-modal-header">
+                        <div className="flex min-w-0 items-center gap-2">
+                            {!initial && (
+                                <button type="button" className="ft-icon-btn" onClick={() => setPicked(null)} aria-label="Back to the templates">
+                                    <span className="ft-back-icon">
+                                        <FtIcon name="arrow" />
                                     </span>
                                 </button>
-                            ))}
+                            )}
+                            <DialogTitle className="ft-dialog-title">Set up · {picked.name}</DialogTitle>
                         </div>
+                        <DialogDescription className="sr-only">Answer a few questions; the flow is built from your answers.</DialogDescription>
+                        <DialogClose className="ft-icon-btn" aria-label="Close">
+                            <FtIcon name="close" />
+                        </DialogClose>
                     </div>
-                ) : (
-                    <>
-                        <div className="grid min-h-0 flex-1 overflow-hidden md:grid-cols-[1fr_340px]">
-                            <div className="min-h-0 space-y-4 overflow-y-auto p-5">
-                                <p className="cb-small cb-muted">
+                    <form
+                        className="ft-wizard-form"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            next();
+                        }}
+                    >
+                        <div className="ft-wizard-grid" ref={gridRef}>
+                            <section className="ft-question-pane" aria-labelledby="ft-question-title">
+                                <p className="ft-question-count" id="ft-question-count" role="status">
                                     Question {at + 1} of {pages.length}
                                 </p>
-                                <div className="cb-bar" aria-hidden>
-                                    <span style={{ width: `${Math.round(((at + 1) / pages.length) * 100)}%` }} />
+                                <div
+                                    className="ft-progress"
+                                    role="progressbar"
+                                    aria-labelledby="ft-question-count"
+                                    aria-valuemin={0}
+                                    aria-valuemax={pages.length}
+                                    aria-valuenow={at + 1}
+                                >
+                                    <span style={{ width: `${((at + 1) / pages.length) * 100}%` }} />
                                 </div>
                                 <FormError message={error} />
-                                {current === 'basics' ? (
-                                    <div className="grid gap-4">
-                                        <h3 style={{ fontSize: 17 }}>What should this flow be called, and which number does it answer on?</h3>
-                                        <div className="grid gap-1.5">
-                                            <Label htmlFor="tg-name">Flow name</Label>
-                                            <Input id="tg-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-                                        </div>
-                                        <div className="grid gap-1.5">
-                                            <Label htmlFor="tg-number">WhatsApp number</Label>
-                                            <Select value={number} onValueChange={setNumber}>
-                                                <SelectTrigger id="tg-number">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value={NO_NUMBER}>Choose later</SelectItem>
-                                                    {numbers.map((n) => (
-                                                        <SelectItem key={n.id} value={n.id}>
-                                                            {n.verified_name ?? n.display_phone_number} {n.verified_name ? `· ${n.display_phone_number}` : ''}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                    </div>
-                                ) : current ? (
-                                    <div className="grid gap-3">
-                                        <h3 style={{ fontSize: 17 }}>{current.label}</h3>
-                                        {current.scope === 'business' && (
-                                            <p className="cb-small cb-muted">
-                                                Saved once for all your flows; messages use it as {`{{business.${current.key}}}`}.
-                                            </p>
-                                        )}
+                                <h3 className="ft-question-title" id="ft-question-title" tabIndex={-1} ref={headingRef}>
+                                    {current === 'basics' ? 'What should this flow be called, and which number does it answer on?' : current?.label}
+                                </h3>
+                                <div className="ft-question-fields">
+                                    {current === 'basics' ? (
+                                        <>
+                                            <div className="grid gap-[5px]">
+                                                <Label htmlFor="tg-name">Flow name</Label>
+                                                <Input id="tg-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
+                                            </div>
+                                            <div className="grid gap-[5px]">
+                                                <Label htmlFor="tg-number">WhatsApp number</Label>
+                                                <Select value={number} onValueChange={setNumber}>
+                                                    <SelectTrigger id="tg-number">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value={NO_NUMBER}>Choose later</SelectItem>
+                                                        {numbers.map((n) => (
+                                                            <SelectItem key={n.id} value={n.id}>
+                                                                {n.verified_name ?? n.display_phone_number}{' '}
+                                                                {n.verified_name ? `· ${n.display_phone_number}` : ''}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        </>
+                                    ) : current ? (
                                         <FieldInput
                                             key={current.key}
                                             field={current}
@@ -250,51 +269,90 @@ export function TemplateGallery({
                                             values={values}
                                             templates={options.data?.templates ?? []}
                                         />
-                                    </div>
-                                ) : null}
-                            </div>
-                            <aside className="hidden min-h-0 flex-col p-4 md:flex" style={{ borderLeft: '1px solid var(--cb-line-2)' }}>
-                                <p className="cb-small cb-muted" style={{ marginBottom: 8 }}>
+                                    ) : null}
+                                </div>
+                            </section>
+                            <section className="ft-answer-pane" aria-labelledby="ft-answer-label">
+                                <p className="ft-preview-label" id="ft-answer-label">
                                     Preview from your answers
                                 </p>
-                                <div className="cb-phone" style={{ minHeight: 0, flex: 1 }}>
-                                    <div className="cb-ph">
-                                        <span className="cb-av">{(name || 'Bot').slice(0, 2).toUpperCase()}</span>
-                                        <span>
-                                            <b>{name || picked.name}</b>
-                                            <span style={{ display: 'block', fontSize: 11.5, opacity: 0.8 }}>Preview · not a real conversation</span>
+                                <div className="ft-phone">
+                                    <div className="ft-phone-header">
+                                        <span className="ft-phone-initials" aria-hidden>
+                                            {initials}
                                         </span>
+                                        <div>
+                                            <strong>{shownName}</strong>
+                                            <small>Preview · not a real conversation</small>
+                                        </div>
                                     </div>
-                                    <div className="cb-chat">
+                                    <div className="ft-phone-chat" tabIndex={0} aria-label="Conversation preview">
                                         {picked.steps.map((st, i) => (
-                                            <div key={i} className="cb-msg bot">
+                                            <p key={i} className="ft-bubble">
                                                 {st}
-                                            </div>
+                                            </p>
                                         ))}
                                         {picked.fields
                                             .filter((f) => sample(values[f.key]))
                                             .map((f) => (
-                                                <div key={f.key} className="cb-sysmsg">
+                                                <p key={f.key} className="ft-answer-chip">
                                                     {f.label}: {sample(values[f.key])}
-                                                </div>
+                                                </p>
                                             ))}
                                     </div>
                                 </div>
-                            </aside>
+                            </section>
                         </div>
-                        <div className="cb-row" style={{ padding: '12px 20px', borderTop: '1px solid var(--cb-line-2)', justifyContent: 'flex-end' }}>
+                        <footer className="ft-wizard-footer">
                             {at > 0 && (
-                                <button type="button" className="cb-btn" onClick={() => setPage(at - 1)} disabled={busy}>
-                                    Back
+                                <button type="button" className="ft-btn" aria-label="Previous question" onClick={() => go(at - 1)} disabled={busy}>
+                                    <span className="ft-back-icon">
+                                        <FtIcon name="arrow" />
+                                    </span>
                                 </button>
                             )}
-                            <button type="button" className="cb-btn pri" onClick={next} disabled={busy}>
+                            <button type="submit" className="ft-btn primary" disabled={busy}>
                                 {busy && <Loader2Icon className="size-4 animate-spin" />}
                                 {last ? 'Create and open the builder' : 'Next'}
                             </button>
-                        </div>
-                    </>
-                )}
+                        </footer>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        );
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="cbx flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl">
+                <DialogHeader className="px-5 py-4" style={{ borderBottom: '1px solid var(--cb-line-2)' }}>
+                    <DialogTitle className="flex items-center gap-2 text-[17px]">Start with a ready-made flow</DialogTitle>
+                    <DialogDescription>Pick the closest one to your business.</DialogDescription>
+                </DialogHeader>
+                <div className="min-h-0 flex-1 overflow-y-auto p-5">
+                    {templates.isLoading && <Skeleton className="h-72 w-full" />}
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {(templates.data?.data ?? []).map((t) => (
+                            <button
+                                key={t.key}
+                                type="button"
+                                onClick={() => choose(t)}
+                                className="cb-card cb-col"
+                                style={{ padding: 16, textAlign: 'left', cursor: 'pointer', gap: 6 }}
+                            >
+                                <span className="cb-row">
+                                    <span className="cb-chip">{t.industry}</span>
+                                    {t.recommended && <span className="cb-chip ok">Start here</span>}
+                                    <span className="cb-spacer cb-small cb-muted">{t.steps.length} steps</span>
+                                </span>
+                                <b>{t.name}</b>
+                                <span className="cb-small" style={{ color: 'var(--cb-ink-2)' }}>
+                                    {t.description}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
             </DialogContent>
         </Dialog>
     );
