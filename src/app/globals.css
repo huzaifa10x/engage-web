@@ -378,6 +378,31 @@
         block-size: auto;
     }
 }
+/* First load of a list, table or board (useStaggerOnce): the first 8 items rise and fade in, 20 ms apart. */
+.stagger-in > :nth-child(-n + 8) {
+    animation: msg-in var(--dur-base) var(--ease-out) both;
+}
+.stagger-in > :nth-child(2) {
+    animation-delay: 20ms;
+}
+.stagger-in > :nth-child(3) {
+    animation-delay: 40ms;
+}
+.stagger-in > :nth-child(4) {
+    animation-delay: 60ms;
+}
+.stagger-in > :nth-child(5) {
+    animation-delay: 80ms;
+}
+.stagger-in > :nth-child(6) {
+    animation-delay: 100ms;
+}
+.stagger-in > :nth-child(7) {
+    animation-delay: 120ms;
+}
+.stagger-in > :nth-child(8) {
+    animation-delay: 140ms;
+}
 /* The contact panel slides in from the right. */
 @keyframes peek-in {
     from {

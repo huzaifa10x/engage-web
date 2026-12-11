@@ -11,6 +11,8 @@ import { useNow } from '@/components/inbox/conversation-list';
 import { DealDrawer } from '@/components/inbox/deal-drawer';
 import { NewDealDialog } from '@/components/inbox/inbox-dialogs';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFlip } from '@/hooks/use-flip';
+import { useStaggerOnce } from '@/hooks/use-stagger-once';
 import { api, errorMessage } from '@/lib/api';
 import { P } from '@/lib/permissions';
 import { useContact, useEnquiryBoard } from '@/lib/queries';
@@ -46,6 +48,9 @@ export function PipelineScreen() {
     const board = useEnquiryBoard({ owner: owner || null, search: q || null });
     const stages = board.data?.stages ?? [];
     const cols = stages.filter((s) => closed || (s.group ?? 'open') === 'open');
+    // Cards glide to their new column when moved; the first load rises in once.
+    const flip = useFlip();
+    const stagger = useStaggerOnce(cols.some((s) => s.enquiries.length > 0));
     const stats = board.data?.stats;
     const all = stages.flatMap((s) => s.enquiries);
     const canMove = can(P.ContactsUpdate);
@@ -123,7 +128,7 @@ export function PipelineScreen() {
                     ))}
                 </div>
             ) : (
-                <div className="flex items-start gap-3 overflow-x-auto pb-2">
+                <div ref={flip} className="flex items-start gap-3 overflow-x-auto pb-2">
                     {cols.map((s) => {
                         const group = s.group ?? 'open';
 
@@ -156,7 +161,7 @@ export function PipelineScreen() {
                                         {s.count} · {aed(s.value)}
                                     </span>
                                 </div>
-                                <div className="flex min-h-[60px] flex-col gap-2 overflow-y-auto px-2 pt-1 pb-2.5">
+                                <div className={cn('flex min-h-[60px] flex-col gap-2 overflow-y-auto px-2 pt-1 pb-2.5', stagger)}>
                                     {s.enquiries.length === 0 && <p className="px-1 py-1.5 text-[12.5px] text-muted-foreground">No deals</p>}
                                     {s.enquiries.map((d) => (
                                         <DealCard key={d.id} deal={d} now={now} draggable={canMove} onOpen={() => setDrawer(d)} />
@@ -222,6 +227,7 @@ function DealCard({ deal: d, now, draggable, onOpen }: { deal: Enquiry; now: num
     return (
         <button
             type="button"
+            data-flip={d.id}
             draggable={draggable}
             onDragStart={(e) => {
                 e.dataTransfer.setData('text/plain', d.id);
@@ -230,7 +236,9 @@ function DealCard({ deal: d, now, draggable, onOpen }: { deal: Enquiry; now: num
             onDragEnd={() => setDragging(false)}
             onClick={onOpen}
             className={cn(
-                'flex w-full cursor-grab flex-col gap-1 rounded-lg border bg-card px-2.5 py-[9px] text-left hover:border-[#c7cebc]',
+                'flex w-full cursor-grab flex-col gap-1 rounded-lg border bg-card px-2.5 py-[9px] text-left transition-[transform,box-shadow,opacity,border-color] duration-[120ms] ease-[var(--ease-out)] hover:border-[#c7cebc]',
+                // Picked up: the card lifts (shadow, 1.02) as the drag starts; the original stays as a faint placeholder.
+                draggable && 'active:scale-[1.02] active:cursor-grabbing active:shadow-[0_12px_28px_rgba(28,25,23,.15)]',
                 dragging && 'opacity-40',
             )}
         >

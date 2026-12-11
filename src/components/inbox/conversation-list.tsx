@@ -24,6 +24,7 @@ import { ResolvedList } from '@/components/inbox/resolved-list';
 import { WaitClock } from '@/components/inbox/wait-clock';
 import { OwnerAvatar, RingAvatar } from '@/components/inbox/window-ring';
 import { CountPop } from '@/components/ui/count-pop';
+import { useStaggerOnce } from '@/hooks/use-stagger-once';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -416,18 +417,22 @@ export function ConversationList({
         Promise.all([list.refetch(), qc.invalidateQueries({ queryKey: [...keys.conversationsAll, 'counts'] })]).then(() => toast.success('Updated')),
     );
     const viewKey = `${view}|${q}|${sort}|${JSON.stringify(filters)}|${only}`;
+    const stagger = useStaggerOnce(rows.length > 0);
     const lastKey = useRef(viewKey);
     useLayoutEffect(() => {
         const el = ul.current;
         if (!el) return;
         const same = lastKey.current === viewKey;
         lastKey.current = viewKey;
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion');
         const next = new Map<string, number>();
         el.querySelectorAll<HTMLElement>('[data-row]').forEach((row) => {
             const id = row.dataset.row as string;
             next.set(id, row.offsetTop);
             const before = tops.current.get(id);
+            // A chat that just joined this view (a new conversation, or one moved in): fades in.
+            if (same && !reduce && before === undefined && tops.current.size > 0)
+                row.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' });
             if (same && !reduce && before !== undefined && Math.abs(before - row.offsetTop) > 1)
                 row.animate([{ transform: `translateY(${before - row.offsetTop}px)` }, { transform: 'none' }], {
                     duration: 180,
@@ -661,7 +666,7 @@ export function ConversationList({
             {resolvedView ? (
                 <ResolvedList phoneNumberId={phoneNumberId} selectedClosure={selectedClosure} onOpen={onSelect} polling={polling} now={now} />
             ) : (
-                <ul ref={ul} className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain" role="listbox" aria-label="Conversations">
+                <ul ref={ul} className={cn('relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain', stagger)} role="listbox" aria-label="Conversations">
                     {(pull > 0 || refreshing) && (
                         <li aria-hidden className="flex items-end justify-center overflow-hidden text-[12px] text-muted-foreground" style={{ height: pull }}>
                             <span className="pb-2">{refreshing ? 'Updating…' : pull >= 56 ? 'Release to update' : 'Pull to update'}</span>

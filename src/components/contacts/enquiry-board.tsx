@@ -13,6 +13,8 @@ import { OwnerAvatar } from '@/components/inbox/window-ring';
 import { BottomSheet } from '@/components/mobile/kit';
 import { Avatar } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useFlip } from '@/hooks/use-flip';
+import { useStaggerOnce } from '@/hooks/use-stagger-once';
 import { api, errorMessage } from '@/lib/api';
 import { aedK, fmtDay, fmtMoney } from '@/lib/inbox';
 import { buzz } from '@/lib/mobile';
@@ -91,6 +93,9 @@ export function EnquiryBoardView() {
     const [over, setOver] = useState<string | null>(null);
     const [closing, setClosing] = useState<{ enquiry: Enquiry; stage: CrmStage } | null>(null);
     const cards = useRef(new Map<string, HTMLElement>());
+    // Cards glide to their new column when moved; the first load rises in once.
+    const flip = useFlip();
+    const stagger = useStaggerOnce((board.data?.stages ?? []).some((st) => st.enquiries.length > 0));
     const canMove = can(P.StagesChange) || can(P.ContactsUpdate);
     const s = board.data?.stats;
     let openIndex = 0;
@@ -146,6 +151,7 @@ export function EnquiryBoardView() {
                 <p className="rounded-lg border border-dashed p-6 text-center text-[13px] text-muted-foreground">No stages yet.</p>
             ) : (
                 <div
+                    ref={flip}
                     className="grid items-start gap-2.5 overflow-x-auto pb-2.5"
                     style={{ gridTemplateColumns: `repeat(${board.data.stages.length}, minmax(210px, 1fr))` }}
                     role="region"
@@ -169,6 +175,7 @@ export function EnquiryBoardView() {
                             }}
                             className={cn(
                                 'min-h-60 rounded-[10px] border border-transparent bg-[#f0efed] p-2 transition-colors duration-150 motion-reduce:transition-none',
+                                stagger,
                                 over === stage.id && 'border-dashed border-brand-500 bg-brand-50',
                             )}
                         >
@@ -192,6 +199,7 @@ export function EnquiryBoardView() {
                                             if (el) cards.current.set(d.id, el);
                                             else cards.current.delete(d.id);
                                         }}
+                                        data-flip={d.id}
                                         draggable={canMove}
                                         onDragStart={(e) => {
                                             e.dataTransfer.effectAllowed = 'move';

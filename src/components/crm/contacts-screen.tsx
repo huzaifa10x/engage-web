@@ -10,6 +10,7 @@ import { NewContactDialog } from '@/components/contacts/new-contact-dialog';
 import { useNow } from '@/components/inbox/conversation-list';
 import { RingAvatar } from '@/components/inbox/window-ring';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useStaggerOnce } from '@/hooks/use-stagger-once';
 import { fmtPhone } from '@/lib/inbox';
 import { P } from '@/lib/permissions';
 import { type ContactFilters, useContactCounts, useContactFunnel, useContacts } from '@/lib/queries';
@@ -171,6 +172,7 @@ export function ContactsScreen({ initialRules = [] }: { initialRules?: SegmentRu
 export function ContactTable({ rows, loading, now, empty }: { rows: Contact[]; loading: boolean; now: number; empty: React.ReactNode }) {
     const router = useRouter();
     const open = (id: string) => router.push(`/contacts/${id}`);
+    const stagger = useStaggerOnce(!loading && rows.length > 0);
 
     return (
         <div className="overflow-x-auto rounded-[10px] border bg-card">
@@ -184,7 +186,7 @@ export function ContactTable({ rows, loading, now, empty }: { rows: Contact[]; l
                         ))}
                     </tr>
                 </thead>
-                <tbody>
+                <tbody className={stagger}>
                     {loading &&
                         [0, 1, 2, 3, 4].map((i) => (
                             <tr key={i}>

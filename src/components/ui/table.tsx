@@ -1,5 +1,8 @@
+'use client';
+
 import * as React from 'react';
 
+import { useStaggerOnce } from '@/hooks/use-stagger-once';
 import { cn } from '@/lib/utils';
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
@@ -14,8 +17,15 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
     return <thead data-slot="table-header" className={cn('[&_tr]:border-b', className)} {...props} />;
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<'tbody'>) {
-    return <tbody data-slot="table-body" className={cn('[&_tr:last-child]:border-0', className)} {...props} />;
+function TableBody({ className, children, ...props }: React.ComponentProps<'tbody'>) {
+    // First load: the first rows rise in, once (never again on refetch or another page).
+    const stagger = useStaggerOnce(React.Children.toArray(children).length > 0);
+
+    return (
+        <tbody data-slot="table-body" className={cn('[&_tr:last-child]:border-0', stagger, className)} {...props}>
+            {children}
+        </tbody>
+    );
 }
 
 function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
