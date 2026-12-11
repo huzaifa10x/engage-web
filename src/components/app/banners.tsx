@@ -130,9 +130,14 @@ export function ChannelDisconnectedBanner() {
     return (
         <Fold open={lost.length > 0}>
             {lost.length > 0 && (
-                <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-bad/30 bg-bad-bg px-4 py-2 text-[13px] text-ink-2">
+                <div
+                    role="alert"
+                    className="flex items-center gap-x-3 border-b border-bad/30 bg-bad-bg px-4 py-2 text-[13px] text-ink-2 max-sm:gap-x-2 max-sm:py-1.5"
+                >
                     <TriangleAlertIcon className="size-4 shrink-0 text-bad" />
-                    <span>
+                    {/* Phones: one slim line (the reason is on Channels, one tap away); computers: the full explanation. */}
+                    <span className="min-w-0 flex-1 truncate font-semibold text-bad sm:hidden">Disconnected: {names}</span>
+                    <span className="min-w-0 flex-1 max-sm:hidden">
                         <span className="font-semibold text-bad">WhatsApp disconnected: {names}.</span> {disconnectExplanation(lost[0].disconnect_reason)}{' '}
                         Messages cannot be sent or received on {lost.length === 1 ? 'this number' : 'these numbers'} until{' '}
                         {lost.length === 1 ? 'it is' : 'they are'} reconnected.
@@ -140,7 +145,7 @@ export function ChannelDisconnectedBanner() {
                     {/* For those who can fix it: straight into the connection window (also when already on Channels). */}
                     <Link
                         href={can(P.ChannelsManage) ? '/channels?connect=1' : '/channels'}
-                        className="ml-auto font-semibold text-bad underline-offset-2 hover:underline"
+                        className="ml-auto shrink-0 font-semibold text-bad underline-offset-2 hover:underline"
                     >
                         {can(P.ChannelsManage) ? 'Reconnect' : 'See Channels'}
                     </Link>
