@@ -23,6 +23,7 @@ import { useSession } from '@/components/app/session';
 import { ResolvedList } from '@/components/inbox/resolved-list';
 import { WaitClock } from '@/components/inbox/wait-clock';
 import { OwnerAvatar, RingAvatar } from '@/components/inbox/window-ring';
+import { CountPop } from '@/components/ui/count-pop';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -1309,12 +1310,11 @@ function DeskRow({ c, now, selected, onSelect }: { c: Conversation; now: number;
                         {tag && <span className={cn(pill, 'border font-medium text-ink-2')}>{tag}</span>}
                         <span className="flex-1" />
                         {unread && (
-                            <span
+                            <CountPop
+                                value={c.unread_count}
                                 className="min-w-5 rounded-full bg-primary px-1.5 text-center text-[11.5px] leading-5 font-semibold text-primary-foreground tabular-nums"
                                 aria-label={`${c.unread_count} unread`}
-                            >
-                                {c.unread_count}
-                            </span>
+                            />
                         )}
                     </span>
                 </span>

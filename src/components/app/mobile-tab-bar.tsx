@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 
+import { CountPop } from '@/components/ui/count-pop';
 import { P } from '@/lib/permissions';
 import { HAPTIC, buzz } from '@/lib/mobile';
 import { useConversationCounts } from '@/lib/queries';
@@ -93,9 +94,11 @@ export function MobileTabBar({ hidden }: { hidden: boolean }) {
                                     />
                                     <Icon className="relative size-5" aria-hidden />
                                     {t.href === '/inbox' && waiting > 0 && (
-                                        <span className="absolute -top-1.5 -right-3 min-w-4.5 rounded-full bg-bad px-1 text-center text-[10.5px] leading-4.5 text-white tabular-nums">
-                                            {waiting > 99 ? '99+' : waiting}
-                                        </span>
+                                        <CountPop
+                                            value={waiting}
+                                            max={99}
+                                            className="absolute -top-1.5 -right-3 min-w-4.5 rounded-full bg-bad px-1 text-center text-[10.5px] leading-4.5 text-white tabular-nums"
+                                        />
                                     )}
                                 </span>
                                 {t.label}

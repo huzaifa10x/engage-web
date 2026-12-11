@@ -39,7 +39,7 @@ function SheetContent({
                 data-slot="sheet-content"
                 className={cn(
                     'fixed inset-y-0 right-0 z-50 flex h-dvh w-full max-w-2xl flex-col border-l bg-background shadow-[-12px_0_34px_rgba(15,23,42,.16)] outline-none',
-                    'data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=open]:slide-in-from-right',
+                    'data-[state=closed]:animate-out data-[state=closed]:duration-[180ms] data-[state=closed]:ease-[var(--ease-in)] data-[state=closed]:slide-out-to-right data-[state=open]:animate-in data-[state=open]:duration-[240ms] data-[state=open]:ease-[var(--ease-out)] data-[state=open]:slide-in-from-right',
                     className,
                     // Phones: a tall sheet from the bottom with a grab handle, like a native app.
                     'max-sm:top-auto! max-sm:h-[94dvh]! max-sm:max-w-none! max-sm:overflow-hidden max-sm:rounded-t-[20px] max-sm:border-l-0 max-sm:pt-3 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:shadow-[0_-12px_34px_rgba(13,17,9,.18)]',

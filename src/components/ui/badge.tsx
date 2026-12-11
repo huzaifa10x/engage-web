@@ -4,7 +4,7 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-    'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap [&>svg]:size-3',
+    'inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] leading-4 font-semibold whitespace-nowrap transition-colors duration-[180ms] [&>svg]:size-3',
     {
         variants: {
             tone: {

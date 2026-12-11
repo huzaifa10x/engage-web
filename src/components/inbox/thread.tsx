@@ -312,6 +312,14 @@ export function Thread({
         return items.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
     }, [messages, notes.data, events.data, thread.hasNextPage]);
 
+    // Messages newer than the newest one at first load arrived live: only those animate in, never
+    // the first load of a chat or older pages (state derived during render, set once per chat).
+    const [liveAfter, setLiveAfter] = useState<{ id: string; at: number } | null>(null);
+    if (thread.data && liveAfter?.id !== conversationId) {
+        const newest = messages[messages.length - 1]?.timestamp;
+        setLiveAfter({ id: conversationId, at: newest ? new Date(newest).getTime() : 0 });
+    }
+
     // Keep the view pinned to the newest message unless the agent scrolled up to read history.
     useEffect(() => {
         const el = scroller.current;
@@ -1016,7 +1024,19 @@ export function Thread({
                             <Fragment key={v.id}>
                                 <Sep />
                                 <span className="inline-flex items-center gap-1 font-medium text-info">
-                                    <OwnerAvatar name={v.name} className="size-4 text-[8px]" /> {v.name.split(' ')[0]} is {v.typing ? 'typing…' : 'viewing'}
+                                    <OwnerAvatar name={v.name} className="size-4 text-[8px]" /> {v.name.split(' ')[0]} is{' '}
+                                    {v.typing ? (
+                                        <span aria-label="typing">
+                                            typing
+                                            <span className="typing-dots" aria-hidden>
+                                                <i />
+                                                <i />
+                                                <i />
+                                            </span>
+                                        </span>
+                                    ) : (
+                                        'viewing'
+                                    )}
                                 </span>
                             </Fragment>
                         ))}
@@ -1086,6 +1106,7 @@ export function Thread({
                                     className={cn(
                                         'rounded-md data-focused:ring-2 data-focused:ring-primary/60 data-focused:ring-offset-2',
                                         grouped ? '-mt-1' : 'mt-1.5',
+                                        liveAfter?.id === conversationId && !!m.timestamp && new Date(m.timestamp).getTime() > liveAfter.at && 'animate-msg-in',
                                     )}
                                 >
                                     <MessageBubble

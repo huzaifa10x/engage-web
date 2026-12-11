@@ -21,6 +21,19 @@ import { clockTime, fileSize } from '@/lib/format';
 import type { Message } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
+/** The ticks fade in when the status changes (sent → delivered → read); never on first render. */
+function TicksFade({ message }: { message: Message }) {
+    const state = `${message.status}:${message.played_at ? 1 : 0}`;
+    const [shown, setShown] = useState({ state, changed: false });
+    if (shown.state !== state) setShown({ state, changed: true });
+
+    return (
+        <span key={state} className={cn('inline-flex', shown.changed && 'animate-tick-in')}>
+            <StatusTicks message={message} />
+        </span>
+    );
+}
+
 function StatusTicks({ message }: { message: Message }) {
     switch (message.status) {
         case 'queued':
@@ -414,7 +427,7 @@ export function MessageBubble({
                     )}
                     {message.edited_at && <span>edited ·</span>}
                     <span>{clockTime(message.timestamp)}</span>
-                    {outbound && <StatusTicks message={message} />}
+                    {outbound && <TicksFade message={message} />}
                 </div>
             </div>
             {!outbound && onReply && message.wamid && (
